@@ -1,30 +1,33 @@
 #!/usr/bin/env bash
-# `"$g_path" convert` — turn the build host into a Hydra host.
+# `hb convert` — turn the build host into a Hydra host.
 #
-# Two steps, and they are in this order because the second needs the
-# first:
+# The conversion is the estate's own: **nixos ramboot-installer**, then
+# **nixos-anywhere** from inside the installer.
 #
-#   1. **infect** — the host's OS is replaced with NixOS. The estate's
-#      `nixos infect` does it, wrapping `elitak/nixos-infect`: it
-#      writes a NixOS image over the boot disk, and relaunches the
-#      instance against the written disk, because the partition table
-#      changes under the running kernel and a reboot is not enough.
+#   1. **ramboot-installer** streams a prebuilt NixOS installer image
+#      to the box and kexecs into it. The image runs entirely in RAM,
+#      so every disk can be reformatted. It reuses the box's ssh host
+#      keys and imports its authorised keys, so the box stays
+#      reachable.
 #
-#   2. **rebuild** — HydraBox's configuration is pushed to the host's
-#      /etc/nixos/configuration.nix and the host is rebuilt with it.
-#      The rebuild is what installs Hydra, and the Hydra services come
-#      up with the host.
+#   2. **nixos-anywhere** runs *inside* the installer — which is where
+#      nix is, because a plain Ubuntu box has none. It partitions the
+#      disk with **disko**, installs the configuration, and reboots.
 #
-# The configuration is the *host's*, not the project's. It says what
-# the host is — a Hydra CI server — and not what it builds. The
-# project's own flake is what Hydra builds.
+# The disk is *declared*, not inherited: disko writes a GPT with an
+# ESP and a root filesystem, from the layout in nixos/disko.nix. The
+# configuration is the *host's*, not the project's — it says what the
+# host is, a Hydra CI server, and not what it builds.
+#
+# The whole host is a flake: nixos/flake.nix, with the disk in
+# nixos/disko.nix and the system in nixos/configuration.nix.
 #
 # Usage:
-#   "$g_path" convert                 ; convert the host
-#   "$g_path" convert --channel=25.05 ; use this NixOS release
-#   "$g_path" convert --confirm       ; do it for real
+#   hb convert                 ; convert the host
+#   hb convert --confirm       ; do it for real
 #
-# This is destructive: it replaces the host's operating system.
+# This is destructive: it replaces the host's operating system, and
+# everything on its disk.
 
 me "$BASH_SOURCE" #tradition
 
@@ -32,7 +35,6 @@ s_description="convert the build host into a Hydra host — NixOS, with Hydra on
 s_usage=\
 "
 $breadcrumbs              ; convert the host
-$breadcrumbs --channel=<v> ; the NixOS release to install (default 25.05)
 $breadcrumbs --confirm    ; do it for real
 "
 
@@ -43,16 +45,17 @@ if ! command -v jq &>/dev/null; then
     exit 1
 fi
 
+# shellcheck source=../remote-tool/lib/host.sh
+source "${HYDRABOX_LIB:-${g_dir}/remote-tool/lib}/host.sh"
+
 boxes_dir="${HYDRABOX_BOXES:-${g_dir}/boxes}"
 boxes_dir="${boxes_dir/#\~/$HOME}"
 
 default_host="${HB_HOST:-hydra.lab}"
 
-channel=""
 want=""
 while [[ $# -gt 0 ]]; do
     case "$1" in
-        --channel=*) channel="${1#--channel=}" ;;
         --confirm|-Y) ;;
         --dry-run|-N) ;;
         --help|-H|-?) ;;
@@ -73,81 +76,160 @@ fi
 
 cd "$box_dir" || exit 1
 
-# The NixOS release, from the box unless the caller says otherwise.
-if [[ -z "$channel" ]]; then
-    channel="$(jq -r '.meta.nixosChannel // "26.11"' "${box_dir}/.box.json")"
+target="$(hydrabox_host_ssh_target "${box_dir}/.box.json")"
+address="${target##*@}"
+address="${address%%:*}"
+
+if [[ -z "$address" ]] || [[ "$address" == "$target" ]]; then
+    echo "error: the box has no address yet — rent it first" >&2
+    exit 1
+fi
+
+key="$(jq -r '.ssh.keyFile // empty' "${box_dir}/.box.json" 2>/dev/null)"
+key="${key/#\~/$HOME}"
+
+if [[ ! -f "$key" ]]; then
+    echo "error: no such key: $key" >&2
+    exit 1
+fi
+
+# The flake: the whole host, disk and system.
+flake_dir="${g_dir}/nixos"
+
+if [[ ! -f "${flake_dir}/flake.nix" ]]; then
+    echo "error: no host flake: ${flake_dir}/flake.nix" >&2
+    exit 1
+fi
+
+# The nixbox: the estate's own tool for the installer.
+nixbox="${HYDRABOX_NIXBOX:-${g_dir}/nixbox}"
+
+if [[ ! -d "$nixbox" ]]; then
+    echo "error: nixbox is not there: $nixbox" >&2
+    echo "  it is a submodule: git submodule update --init --recursive" >&2
+    exit 1
 fi
 
 echo "host:    $host"
-echo "channel: nixos-$channel"
-
-# --- 1. infect --------------------------------------------------------
-
-echo
-echo "── infect ────────────────────────────────────────────────"
-echo "  this replaces the host's operating system with NixOS."
-
-# The infection runs *on the box*, over ssh.
-#
-# It cannot run here: the upstream script checks that it is root, and
-# it is not root on the machine that is doing the building. It has to
-# run as root on the host, because it writes over the host's boot
-# disk.
-#
-# The nixbox's own "nixos infect" does this the same way — it is a
-# verb that runs on the host, reached through the +nixos route. That
-# route does not exist yet: the box is plain Ubuntu, and the pack
-# that provides it is NixOS's. So the infection is driven over ssh
-# directly, and the nixbox is used afterwards, when the host is
-# NixOS and the route is there.
-#
-# The upstream script is the estate's: elitak/nixos-infect, the same
-# one the nixbox wraps.
-infect_url="${HYDRABOX_INFECT_URL:-https://raw.githubusercontent.com/elitak/nixos-infect/master/nixos-infect}"
+echo "address: $address"
+echo "flake:   ${flake_dir}#hydra"
 
 if ! $CONFIRM; then
-    echo "  would convert $host to nixos-$channel, over ssh, as root"
-    echo "  (the upstream script is $infect_url)"
+    echo
+    echo "would convert $host into a Hydra host:"
+    echo "  1. stream the NixOS installer image, and kexec into it"
+    echo "  2. nixos-anywhere, from inside the installer:"
+    echo "       disko writes the disk from ${flake_dir}/disko.nix"
+    echo "       nixos-install installs ${flake_dir}/configuration.nix"
+    echo "  3. the box reboots into it, and Hydra is running"
     exit 0
 fi
 
-echo "  running the upstream script on the host, as root"
-echo "  url: $infect_url"
+# --- 1. the installer image ---------------------------------------------
 
-if ! "$g_path" remote exec -- "NIX_CHANNEL='nixos-$channel' NIXOS_IMPORT='<nixpkgs/nixos>' bash -s" <<INFECT_SCRIPT
-set -e
-if ! curl -fsSL '$infect_url' | bash; then
-    echo "infect: nixos-infect failed" >&2
-    exit 1
-fi
-# The configuration the conversion left behind is kept, and the live
-# one is made a symlink to it — the estate's convention, so that the
-# configuration that is live is named.
-if [[ -e /etc/nixos/configuration.nix ]]; then
-    mv /etc/nixos/configuration.nix /etc/nixos/configuration.orig.nix
-    ln -s configuration.orig.nix /etc/nixos/configuration.nix
-fi
-rm -rf /old-root 2>/dev/null || true
-INFECT_SCRIPT
-then
-    echo "error: the conversion failed" >&2
-    exit 1
-fi
-
-echo "  the host is now NixOS — it needs a reboot to be it"
-
-# The host reboots into NixOS, and the ssh connection is refused
-# while it is down. So the wait for it is part of the conversion:
-# without it, the configuration is pushed at a host that is still
-# coming up, and the push fails with "Connection reset by peer".
 echo
-echo "── reboot ────────────────────────────────────────────────"
-echo "  waiting for the host to come back as NixOS"
+echo "── 1. the installer image ──────────────────────────────────"
+echo "  streaming the prebuilt NixOS installer, and kexecing into it"
+
+ramboot_args=(--host="$host" --confirm)
+if ! "$g_path" remote exec -- "mkdir -p /root/kexec" >/dev/null 2>&1; then
+    echo "error: the host is not answering ssh" >&2
+    exit 1
+fi
+
+# The installer is streamed by the nixbox's own verb, run against the
+# box. It is a local verb that reaches the box over ssh, so it is
+# driven from the box's directory, where it resolves the box.
+if ! ( cd "$box_dir" && "$nixbox/nixos" ramboot-installer "${ramboot_args[@]}" ); then
+    echo "error: could not stream the installer image" >&2
+    exit 1
+fi
+
+# The kexec: the box's kernel is replaced with the installer's.
+echo
+echo "  kexecing into the installer"
+if ! "$g_path" remote exec -- "/root/kexec/run" >/dev/null 2>&1; then
+    # The connection is expected to die as the kernel is replaced.
+    echo "  the connection dropped, which is what kexec does"
+fi
+
+# --- 2. wait for the installer ------------------------------------------
+
+echo
+echo "── 2. the installer ────────────────────────────────────────"
+echo "  waiting for the box to come back as the installer"
+
+# The installer keeps the box's ssh host keys, so the known_hosts entry
+# still matches. The wait is for the box to answer at all.
+waited=0
+up=false
+while [[ $waited -lt 300 ]]; do
+    if "$g_path" remote exec -- "test -e /etc/NIXOS" 2>/dev/null; then
+        up=true
+        break
+    fi
+    sleep 5
+    waited=$(( waited + 5 ))
+done
+
+if [[ $up != true ]]; then
+    echo "error: the box did not come back as the installer" >&2
+    exit 1
+fi
+
+echo "  the box is the installer"
+
+# --- 3. nixos-anywhere, from inside -------------------------------------
+
+echo
+echo "── 3. the install ──────────────────────────────────────────"
+echo "  nixos-anywhere, from inside the installer"
+
+# The configuration is copied to the box first: nixos-anywhere reads
+# it there, and it cannot reach this machine.
+remote_flake="/root/hydrabox"
+
+"$g_path" remote exec -- "rm -rf $remote_flake && mkdir -p $remote_flake" >/dev/null 2>&1
+"$g_path" remote exec -- "tar -C $remote_flake -xf -" < <(
+    tar -C "$flake_dir" -cf - . 2>/dev/null
+) >/dev/null 2>&1
+
+if [[ ! -e "$remote_flake/flake.nix" ]]; then
+    echo "error: could not copy the configuration to the box" >&2
+    exit 1
+fi
+
+echo "  the configuration is on the box at $remote_flake"
+
+# The install. The installer has nix, and the disko module comes from
+# the flake's own inputs, so the whole install is one command.
+#
+# The hardware configuration is generated during the install, and the
+# configuration imports it. Without it the boot is left to guess.
+if ! "$g_path" remote exec -- "
+    nix run github:nix-community/nixos-anywhere -- \
+        --flake ${remote_flake}#hydra \
+        --target-host root@127.0.0.1 \
+        --phases disko,install \
+        --generate-hardware-config nixos-generate-config ./hardware-configuration.nix \
+        --show-trace
+" 2>&1 | tail -30; then
+    echo
+    echo "error: the install failed" >&2
+    echo "  the box is the installer: ssh in and look" >&2
+    exit 1
+fi
+
+# --- 4. the box, rebooted ------------------------------------------------
+
+echo
+echo "── 4. the box, rebooted ────────────────────────────────────"
+echo "  waiting for the box to come back as NixOS"
 
 waited=0
 while [[ $waited -lt 300 ]]; do
     if "$g_path" remote exec -- "test -e /etc/NIXOS" 2>/dev/null; then
-        echo "  the host is back, and it is NixOS"
+        echo "  the box is back, and it is NixOS"
         break
     fi
     sleep 5
@@ -155,61 +237,12 @@ while [[ $waited -lt 300 ]]; do
 done
 
 if [[ $waited -ge 300 ]]; then
-    echo "error: the host did not come back as NixOS" >&2
-    exit 1
-fi
-
-# --- 2. the configuration ---------------------------------------------
-
-echo
-echo "── configure ──────────────────────────────────────────────"
-
-# The configuration goes to the host's /etc/nixos, and the host is
-# rebuilt with it. The rebuild installs Hydra.
-config_source="${g_dir}/nixos/configuration.nix"
-
-if [[ ! -f "$config_source" ]]; then
-    echo "error: no configuration to push: $config_source" >&2
-    exit 1
-fi
-
-echo "pushing: $config_source"
-
-# The configuration is written as a named file, and
-# /etc/nixos/configuration.nix is made a symlink to it.
-#
-# That is the estate's convention — the same one the NixOS layers use
-# — so that the configuration that is live is named, and the one that
-# the conversion left behind is kept as configuration.orig.nix for
-# reference.
-#
-# The file is written with a heredoc rather than a copy, because a
-# copy from /dev/stdin reads a pipe and can truncate it.
-if ! "$g_path" remote exec -- "mkdir -p /etc/nixos && cat > /etc/nixos/hydrabox.nix" < "$config_source"; then
-    echo "error: could not push the configuration" >&2
-    exit 1
-fi
-
-if ! "$g_path" remote exec -- "ln -sfn hydrabox.nix /etc/nixos/configuration.nix"; then
-    echo "error: could not point the configuration at it" >&2
-    exit 1
-fi
-
-echo
-echo "── rebuild ────────────────────────────────────────────────"
-
-# The rebuild goes through the nixbox, which proxies it to the host
-# over the +nixos route. That route exists by now: the host is NixOS.
-rebuild_args=(--host="$host")
-$CONFIRM && rebuild_args+=(--confirm)
-$DRYRUN && rebuild_args+=(--dry-run)
-
-if ! "$nixbox/nixos" rebuild "${rebuild_args[@]}"; then
-    echo "error: the rebuild failed" >&2
+    echo "error: the box did not come back" >&2
     exit 1
 fi
 
 echo
 echo "converted: the host is NixOS, and Hydra is on it."
+echo "           the interface is on port 3000."
 echo "           'hb build' puts a project's derivations through it."
 exit 0

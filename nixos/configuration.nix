@@ -6,24 +6,18 @@
 # confused: this file is HydraBox's, and it never goes near the
 # project.
 #
-# It is pushed to the host's /etc/nixos/configuration.nix and the
-# host is rebuilt with it. The rebuild is what installs Hydra, and
-# the Hydra services come up with the host.
+# It is a module of the flake beside it, and the flake is what
+# nixos-anywhere installs onto the box. The disk is the flake's other
+# module: disko.nix says what the disk is.
+#
+# The hardware configuration is generated during the install, and is
+# imported here. Without it the boot is left to guess, and a box that
+# does not boot is a box that has to be thrown away.
 
 { config, pkgs, lib, ... }:
 
 {
-  # --- the imports ------------------------------------------------------
-
-  # The NixOS module tree.
-  #
-  # The conversion leaves a configuration that imports nothing but
-  # its own hardware configuration, and a rebuild against that finds
-  # no modules at all — every option is unknown. So the module tree
-  # is imported here, and it is the same import the conversion is
-  # given: <nixpkgs/nixos>.
   imports = [
-    <nixpkgs/nixos>
     ./hardware-configuration.nix
   ];
 
@@ -32,12 +26,6 @@
   # The host is a build machine, so it is trusted: it runs the
   # builds, and the builds are the estate's own.
   nix.settings.trusted-users = [ "root" "@hydra" "@hydra-builder" ];
-
-  # Hydra builds in /nix/store, and the store is what the snapshot is
-  # for. It is given room.
-  fileSystems."/nix".device = "/dev/disk/by-label/nixos";
-  boot.loader.grub.enable = true;
-  boot.loader.grub.device = "/dev/sda";
 
   # --- Hydra ----------------------------------------------------------
 
@@ -82,11 +70,17 @@
   # --- the box --------------------------------------------------------
 
   networking.hostName = "hydra";
+
+  # The host is reached over ssh, and the key is the box's own — the
+  # one the provider injects and that the remote configuration uses.
+  # Without it the box cannot be reached after the conversion, because
+  # the conversion replaces the whole operating system, keys and all.
   services.openssh.enable = true;
   services.openssh.settings.PermitRootLogin = "yes";
+  users.users.root.openssh.authorizedKeys.keys = [
+    "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOG0bPah98hBG77IeymnM1Nhe9Hl4RLN1caa5PwTzdUm hydrabox-key"
+  ];
 
-  # The store is on the root disk, which is what the snapshot
-  # captures. That is the whole point of parking.
   environment.systemPackages = with pkgs; [
     git
     jq
@@ -95,5 +89,5 @@
 
   # --- the module's own bookkeeping -----------------------------------
 
-  system.stateVersion = "25.05";
+  system.stateVersion = "26.11";
 }
