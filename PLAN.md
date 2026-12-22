@@ -132,8 +132,64 @@ services.hydra-builder.enable = true;
 | `hb release` | park by default; `--destroy` deletes |
 | `hb host-select` | choose the host, write the configuration |
 | `hb remote ...` | the remote machinery, from buildbox |
-| `nixos/configuration.nix` | the host's Hydra configuration |
+| `nixos/` | the host, as a flake: the disk, the system, and the two together |
 | `remote-tool/lib/hydra.sh` | the account, the trigger, the status |
+| `sync-remote-tool.sh` | keeps the borrowed remote-tool in step with buildbox's |
+
+## What has been tested
+
+Against a real host, a Hetzner cx43 in Nuremberg:
+
+| | |
+| --- | --- |
+| **convert** | one command: rent → stream the installer → kexec → nixos-anywhere → reboot → Hydra running. The disk came out as declared: sda1 1M, sda2 500M ESP, sda3 152.1G root |
+| **the services** | hydra-builder, hydra-queue-runner, hydra-server, hydra-ws and postgresql all active; the interface answers HTTP 200; the builder and the queue runner complete their version check |
+| **park** | snapshot 472627634 created and available, the server terminated, the account empty |
+| **resume** | a new server from the snapshot, at the same address, with 1163 store paths intact and the services running |
+
+**The parking cycle is proven.** The store survives it, which is the
+whole reason this tool exists.
+
+## The bugs the real host found
+
+1. **The builder's address needs the scheme.** A bare `host:port`
+   leaves the client to guess, and it guesses TLS — and there is no
+   certificate, because the queue runner is only on the loopback.
+   `http://127.0.0.1:50051` is what it wants.
+2. **The generated hardware configuration fights with disko.** Both
+   declare `fileSystems."/".device`, and two declarations of the same
+   thing is a conflict. The generated file is not imported; the
+   qemu-guest profile carries the hardware instead.
+3. **`hydraURL` and `notificationSender` have no defaults** in 26.11.
+4. **The channel was a year old.** 25.05 has the old Hydra; the queue
+   runner and the gRPC builder are in 26.11.
+5. **A tar stream piped into ssh does not arrive** — ssh takes the
+   stream for its own stdin. The configuration crosses as a tarball,
+   over scp.
+6. **A pipe loses the exit status.** The install's output goes to a
+   file, because a failed install that looks like a successful one is
+   the worst outcome.
+7. **The rent returns the address before the box boots**, and ssh
+   refuses the connection. The conversion waits for it.
+
+## What is left
+
+- **The jobset.** Hydra needs a project and a jobset, and the jobset
+  is the project's own — a `release.nix` or, in the modern Hydra, a
+  declarative project whose specification comes from the project's
+  flake. Nothing yet creates one.
+- **The account.** `hydra-create-user` makes the account that owns
+  the projects, but the account needs a role, and which role depends
+  on whether the host builds as well as evaluates.
+- **The results.** The build results are in the nix store on the
+  host, and the host is parked. They come home with `nix copy` — the
+  proper Nix way, signed, into the local store. The mutagen session
+  is dropped: Hydra fetches the source from git itself, so nothing
+  needs copying out, and the results are not in the source tree
+  anyway.
+- **The build has never been run end to end.** Everything up to the
+  trigger is proven; the trigger and the watch are written but
+  untested.
 
 ## The submodules
 
