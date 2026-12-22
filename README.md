@@ -1,0 +1,127 @@
+# HydraBox
+
+A remote CI/CD framework. Rents a disposable cloud host, converts it
+to NixOS, runs [Hydra](https://nixos.org/hydra/) on it, builds a
+project's derivations, and **parks** the host — snapshotted, and the
+server terminated.
+
+It is a sibling of [buildbox](../buildbox), not a fork. The box
+model, the remote machinery and the provider layer come from there;
+the lifecycle is different.
+
+## Why park and not terminate
+
+Buildbox destroys its host after every build. That is right for a
+build host: the artefact comes home over the session, and the host
+has nothing worth keeping.
+
+Hydra is not that. A Hydra host holds a **nix store** — the built
+artefacts, and the substituted paths they depend on. Throwing it away
+means every build starts from nothing, fetching gigabytes from the
+binary cache again.
+
+Parking keeps the store. The store is the reason this tool exists
+rather than being buildbox with a different prep.
+
+## What parking is, exactly
+
+**A snapshot, and no server.**
+
+The snapshot is taken from the running server — `hcloud server
+create-image --type snapshot` — so it is an *image*, and it outlives
+the server. Then the server is terminated.
+
+The server is terminated rather than stopped, because **a stopped
+server is still billed**. A stopped cx43 still costs what a running
+one does, less only the CPU it is not using. A snapshot is cheaper,
+and it is what is actually wanted: the store.
+
+| | what it costs | what it keeps |
+|---|---|---|
+| running | ~€0.026/hr | everything |
+| **stopped** | **~€0.026/hr** | everything |
+| snapshot | much less | the store |
+| terminated | nothing | nothing |
+
+Parking is the third row.
+
+## The commands
+
+```
+hb build          rent → convert → build through Hydra → park
+hb convert        make the host a Hydra host — NixOS, with Hydra on it
+hb park           snapshot the host and terminate the server
+hb resume         a new server from the snapshot
+hb release        park the host; --destroy deletes it instead
+hb rent           just create the host
+hb host-select    choose the host, and write the configuration
+hb remote ...     the remote machinery, from buildbox
+hb setup          install hb itself
+```
+
+## The host
+
+One host, four things:
+
+| | |
+|---|---|
+| the **store** | `/nix/store` — the built artefacts |
+| the **database** | postgres — the job queue and the history |
+| the **evaluator** | the queue runner |
+| the **web** | `hydra-ws` — the interface |
+
+All four are declared in the host's NixOS configuration, not
+scripted into it. The database is not declared at all: the Hydra
+module imports the postgres module and enables postgres itself when
+the database URL is the local one — it creates the database and the
+user, and sets up the ident map the services authenticate through.
+
+The configuration is the *host's*, not the project's. It says what
+the host is, and not what it builds. The project's own flake is what
+Hydra builds.
+
+## The submodules
+
+| | |
+|---|---|
+| `bashaform` | the box model, the providers, the launch and the snapshot |
+| `nixbox` | `nixos infect` and `nixos rebuild` |
+
+Both are the estate's own, on gitlab, and both are pinned. Neither
+is copied.
+
+`nixos infect` converts a plain Linux host to NixOS: it writes a
+NixOS image over the boot disk and relaunches the instance against
+the written disk, because the partition table changes under the
+running kernel and a reboot is not enough.
+
+## The box
+
+`hydra.lab` — a Hetzner cx43, 8 vCPU / 16GB, in Nuremberg. It is a
+named box, not a throwaway: the estate's naming, the name and the
+family.
+
+```
+cd boxes/hydra.lab
+hb rent --confirm
+hb convert --confirm
+hb build --confirm
+```
+
+## The keys
+
+A host needs a key, and the key has two halves:
+
+| Half | Where it lives |
+| --- | --- |
+| **public** | the cloud account, named `hydrabox-key` |
+| **private** | `~/.ssh/hydrabox-key.pem` |
+
+```bash
+ssh-keygen -t ed25519 -f ~/.ssh/hydrabox-key.pem -N "" -C hydrabox-key
+hcloud ssh-key create --name hydrabox-key --public-key "$(cat ~/.ssh/hydrabox-key.pem.pub)"
+```
+
+## Licence
+
+MIT.
