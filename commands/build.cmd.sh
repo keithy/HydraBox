@@ -3,11 +3,10 @@
 #
 #   1. rent      create the build host
 #   2. wait      for it to answer ssh
-#   3. sync      the two-way mutagen session — source out, artefact home
-#   4. convert   make it a Hydra host — NixOS, with Hydra on it
-#   5. build     put the project's derivations through Hydra
-#   6. release   park the host — ALWAYS, even when the build failed
-#   7. report    what was built, where it is, what it cost
+#   3. convert   make it a Hydra host — NixOS, with Hydra on it
+#   4. build     put the project's derivations through Hydra
+#   5. release   park the host — ALWAYS, even when the build failed
+#   6. report    what was built, where it is, what it cost
 #
 # The sync starts before the build, not after: the session carries the
 # source out and the artefacts home, and it is the same session
@@ -51,15 +50,9 @@ fi
 
 # shellcheck source=../remote-tool/lib/host.sh
 source "${HYDRABOX_LIB:-${g_dir}/remote-tool/lib}/host.sh"
-# shellcheck source=../remote-tool/lib/mechanism.sh
-source "${HYDRABOX_LIB:-${g_dir}/remote-tool/lib}/mechanism.sh"
 # How Hydra is driven: the account, the project, the trigger.
 # shellcheck source=../remote-tool/lib/hydra.sh
 source "${HYDRABOX_LIB:-${g_dir}/remote-tool/lib}/hydra.sh"
-# The type of the project, and what it says is not synced. It is
-# worked out from the project, which is here, not from the host.
-# shellcheck source=../prep-tool/lib/project.sh
-source "${g_dir}/prep-tool/lib/project.sh"
 
 boxes_dir="${HYDRABOX_BOXES:-${g_dir}/boxes}"
 boxes_dir="${boxes_dir/#\~/$HOME}"
@@ -177,22 +170,18 @@ fi
 
 # --- 3. sync ---------------------------------------------------------
 
-echo
-echo "── 3. sync ──────────────────────────────────────────────"
-# What is not synced is the project's own answer: the type of the
-# project says which of its build directories holds the rubbish and
-# which holds the thing that was built.
-remote_ignore="$(hydrabox_project_type_ignore "$(hydrabox_project_type "$project")")"
-if ! REMOTE_IGNORE="$remote_ignore" "$g_path" remote sync "${confirm_flag[@]}"; then
-    echo "error: could not start the sync session" >&2
-    "$g_path" release "$host" "${confirm_flag[@]}" || true
-    exit 1
-fi
+# There is no sync step, and that is the difference from buildbox.
+#
+# Buildbox copies the project's tree to the host, builds there, and
+# copies the artefact home. Hydra does neither: it fetches the source
+# from git into its store, and it builds there. Nothing needs copying
+# out, and the results are not in the tree anyway — they are in the
+# store, and they come home with "nix copy".
 
 # --- 4. prep ---------------------------------------------------------
 
 echo
-echo "── 4. convert ────────────────────────────────────────────"
+echo "── 3. convert ────────────────────────────────────────────"
 # The host is converted into a Hydra host: its OS is replaced with
 # NixOS, and Hydra is put on it.
 #
@@ -229,7 +218,7 @@ fi
 # --- 5. build --------------------------------------------------------
 
 echo
-echo "── 5. build ─────────────────────────────────────────────"
+echo "── 4. build ─────────────────────────────────────────────"
 started="$(date +%s)"
 
 # The build goes through Hydra.
@@ -309,7 +298,7 @@ fi
 # --- 6. release ------------------------------------------------------
 
 echo
-echo "── 6. release ───────────────────────────────────────────"
+echo "── 5. release ───────────────────────────────────────────"
 release_args=()
 $KEEP && release_args+=(--keep)
 $PARK && release_args+=(--park)

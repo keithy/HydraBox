@@ -88,13 +88,6 @@ fi
 
 cd "$box_dir" || exit 1
 
-# The session first, then the box. A two-way session outliving its
-# host fails on every scan, and the scan is what makes the failure
-# visible long after the build is over.
-echo
-echo "session: terminating"
-"$g_path" remote sync --terminate --confirm 2>/dev/null || true
-
 # The park, which is the default.
 #
 # The snapshot is taken first, from the running server, and the server

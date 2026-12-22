@@ -73,13 +73,6 @@ fi
 cd "$box_dir" || exit 1
 provider="$(jq -r '.box.provider // empty' "${box_dir}/.box.json")"
 
-# The session first, then the box. A two-way session outliving its
-# host fails on every scan, and the scan is what makes the failure
-# visible long after the build is over.
-echo
-echo "session: terminating"
-"$g_path" remote sync --terminate --confirm 2>/dev/null || true
-
 # The snapshot, then the terminate.
 #
 # The order matters: the snapshot is taken from the running server,

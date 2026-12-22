@@ -60,8 +60,24 @@ echo "  to: $hydrabox_dir/$remote_tool"
 while IFS= read -r file; do
     relative="${file#"$buildbox_dir/$remote_tool/"}"
 
-    # hydrabox's own: the Hydra library is not buildbox's.
-    [[ "$relative" == "lib/hydra.sh" ]] && continue
+    # What hydrabox does not take.
+    #
+    # lib/hydra.sh is hydrabox's own — buildbox does not drive Hydra.
+    #
+    # The rest are buildbox's build shapes, and hydrabox has none of
+    # them: the host is converted to NixOS rather than prepped with a
+    # mise toolchain, so there is no prep-tool and no project type.
+    # The build goes through a Hydra jobset, so there is no build
+    # mechanism to work out and no development shell to write.
+    #
+    # commands/_default.cmd.sh is not taken either: the framework has
+    # its own default action, and it lists the verbs better than a
+    # hand-written one does.
+    case "$relative" in
+        lib/hydra.sh|lib/flake.sh|lib/mechanism.sh|commands/_default.cmd.sh)
+            continue
+            ;;
+    esac
 
     target="$hydrabox_dir/$remote_tool/$relative"
 
@@ -70,11 +86,11 @@ while IFS= read -r file; do
         # be made between the two as they would be, not as they are.
         renamed="$(mktemp)"
         trap 'rm -f "$renamed"' EXIT
+        # The same rename the copy applies, so that the comparison is
+        # between the two as they would be, and not as they are.
         sed -e 's/BUILDBOX/HYDRABOX/g' \
-            -e 's/buildbox_host_/hydrabox_host_/g' \
-            -e 's/buildbox_project_/hydrabox_project_/g' \
-            -e 's/buildbox_flake_/hydrabox_flake_/g' \
-            -e 's/buildbox_build_/hydrabox_build_/g' \
+            -e 's/BuildBox/HydraBox/g' \
+            -e 's/buildbox/hydrabox/g' \
             "$file" > "$renamed"
 
         if [[ ! -f "$target" ]]; then
