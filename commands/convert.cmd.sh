@@ -202,15 +202,33 @@ echo "  nixos-anywhere, from inside the installer"
 
 # The configuration is copied to the box first: nixos-anywhere reads
 # it there, and it cannot reach this machine.
+#
+# It is copied with scp, into a tarball, because a tar stream piped
+# into ssh does not arrive: ssh takes the stream for its own stdin,
+# and the tar gets nothing. A tarball is a file, and a file crosses
+# an ssh connection.
 remote_flake="/root/hydrabox"
+tarball="$(mktemp -t hydrabox-flake).tar"
+trap 'rm -f "$tarball" "$tarball.gz"' EXIT
 
-"$g_path" remote exec -- "rm -rf $remote_flake && mkdir -p $remote_flake" >/dev/null 2>&1
-"$g_path" remote exec -- "tar -C $remote_flake -xf -" < <(
-    tar -C "$flake_dir" -cf - . 2>/dev/null
-) >/dev/null 2>&1
+tar -C "$flake_dir" -cf "$tarball" . 2>/dev/null
+gzip -f "$tarball"
 
-if [[ ! -e "$remote_flake/flake.nix" ]]; then
+if ! scp -q -i "$key" \
+        -o StrictHostKeyChecking=no \
+        -o UserKnownHostsFile=/dev/null \
+        "${tarball}.gz" "root@${address}:/root/"; then
     echo "error: could not copy the configuration to the box" >&2
+    exit 1
+fi
+
+"$g_path" remote exec -- "
+    rm -rf $remote_flake && mkdir -p $remote_flake
+    tar -C $remote_flake -xzf /root/$(basename "$tarball").gz
+" >/dev/null 2>&1
+
+if ! "$g_path" remote exec -- "test -e $remote_flake/flake.nix" 2>/dev/null; then
+    echo "error: the configuration did not arrive on the box" >&2
     exit 1
 fi
 
@@ -219,19 +237,34 @@ echo "  the configuration is on the box at $remote_flake"
 # The install. The installer has nix, and the disko module comes from
 # the flake's own inputs, so the whole install is one command.
 #
-# The hardware configuration is generated during the install, and the
-# configuration imports it. Without it the boot is left to guess.
-if ! "$g_path" remote exec -- "
+# The hardware configuration is generated during the install, but it is
+# not imported: the qemu-guest profile carries the hardware instead,
+# because the generated file declares the filesystems and disko
+# declares them too, and two declarations of the same thing is a
+# conflict.
+#
+# The output is written to a file rather than piped to tail: a pipe
+# loses the exit status, and a failed install that looks like a
+# successful one is the worst outcome.
+install_log="/root/hydrabox-install.log"
+
+"$g_path" remote exec -- "
     nix run github:nix-community/nixos-anywhere -- \
         --flake ${remote_flake}#hydra \
         --target-host root@127.0.0.1 \
         --phases disko,install \
         --generate-hardware-config nixos-generate-config ./hardware-configuration.nix \
-        --show-trace
-" 2>&1 | tail -30; then
+        > ${install_log} 2>&1
+" >/dev/null 2>&1
+install_rc=$?
+
+# The tail of the log, either way — it is where the answer is.
+"$g_path" remote exec -- "tail -25 ${install_log}" 2>/dev/null | tail -25
+
+if [[ $install_rc -ne 0 ]]; then
     echo
     echo "error: the install failed" >&2
-    echo "  the box is the installer: ssh in and look" >&2
+    echo "  the box is the installer: ssh in and look at ${install_log}" >&2
     exit 1
 fi
 
@@ -239,21 +272,54 @@ fi
 
 echo
 echo "── 4. the box, rebooted ────────────────────────────────────"
-echo "  waiting for the box to come back as NixOS"
 
-# The installed system has /etc/NIXOS, and the installer does not.
+# The installer runs from RAM. The system that was just installed is
+# on the disk, and the box only boots it after a reboot — so the
+# reboot is part of the conversion, not an afterthought.
+#
+# The connection dies as the box goes down, which is expected.
+"$g_path" remote exec -- "sync; (sleep 2 && reboot) >/dev/null 2>&1 &" >/dev/null 2>&1 || true
+
+echo "  rebooting into the installed system"
+
+# The installed system has /etc/NIXOS, and the installer does not —
+# the installer's own /etc/NIXOS is empty, and its root is a tmpfs.
 waited=0
+installed=false
 while [[ $waited -lt 300 ]]; do
-    if "$g_path" remote exec -- "test -e /etc/NIXOS" 2>/dev/null; then
-        echo "  the box is back, and it is NixOS"
+    if "$g_path" remote exec -- 'test -e /etc/NIXOS && test "$(findmnt -no FSTYPE / 2>/dev/null)" != tmpfs' 2>/dev/null; then
+        installed=true
         break
     fi
     sleep 5
     waited=$(( waited + 5 ))
 done
 
-if [[ $waited -ge 300 ]]; then
-    echo "error: the box did not come back" >&2
+if [[ $installed != true ]]; then
+    echo "error: the box did not come back as NixOS" >&2
+    exit 1
+fi
+
+echo "  the box is back, and it is NixOS"
+
+# --- 5. the Hydra services ------------------------------------------------
+
+echo
+echo "── 5. the Hydra services ───────────────────────────────────"
+echo "  waiting for Hydra to come up"
+
+waited=0
+while [[ $waited -lt 120 ]]; do
+    if "$g_path" remote exec -- "systemctl is-active --quiet hydra-builder.service" 2>/dev/null; then
+        echo "  hydra is running: the evaluator, the builder, the web interface"
+        break
+    fi
+    sleep 5
+    waited=$(( waited + 5 ))
+done
+
+if [[ $waited -ge 120 ]]; then
+    echo "  hydra is not up yet — look at the journal on the box" >&2
     exit 1
 fi
 
