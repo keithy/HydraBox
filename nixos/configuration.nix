@@ -47,10 +47,17 @@
   services.hydra.queueRunner.grpc.port = 50051;
   services.hydra-builder.queueRunnerAddr = "127.0.0.1:50051";
 
-  # The database. The queue and the build history live here, and
-  # they survive a host being parked: the snapshot has them.
-  services.postgresql.enable = true;
-  services.hydra.dbUrl = "postgres://hydra@localhost/hydra";
+  # The database is not declared here.
+  #
+  # The Hydra module imports the postgres module, and it enables
+  # postgres itself when the database URL is the local one: it creates
+  # the "hydra" database and the "hydra" user, and sets up the ident
+  # map the services authenticate through. Declaring postgres here as
+  # well would be saying it twice, and the URL would have to match
+  # the module's exactly — the local one goes through the unix
+  # socket, not through localhost.
+  #
+  # services.hydra.dbUrl = "postgres://hydra@%2Frun%2Fpostgresql:5432/hydra";
 
   # Hydra's own configuration, beyond the module's options.
   services.hydra.extraConfig = ''

@@ -4,9 +4,9 @@
 #   1. rent      create the build host
 #   2. wait      for it to answer ssh
 #   3. sync      the two-way mutagen session — source out, artefact home
-#   4. prep      install the toolchain the project needs
-#   5. build     run the project's build task
-#   6. release   destroy the host — ALWAYS, even when the build failed
+#   4. convert   make it a Hydra host — NixOS, with Hydra on it
+#   5. build     put the project's derivations through Hydra
+#   6. release   park the host — ALWAYS, even when the build failed
 #   7. report    what was built, where it is, what it cost
 #
 # The sync starts before the build, not after: the session carries the
@@ -14,18 +14,20 @@
 # throughout.
 #
 # The release is not optional and it is not best-effort. A build host
-# that is not destroyed is a bill that keeps arriving, so the release
+# that is not released is a bill that keeps arriving, so the release
 # runs even when the build failed — and both facts are reported. A
 # build that failed and left a server running is the worst outcome,
 # because it costs money and looks finished.
 #
-# With --keep the host is left running, and with --park it is
-# snapshotted and stopped. Both say what the host is still costing.
+# The release parks rather than destroys: the host is snapshotted and
+# the server is terminated, so the nix store survives and the next
+# build starts warm. With --destroy the host is deleted outright, and
+# with --keep it is left running.
 #
 # Usage:
 #   hb build                  ; the whole lifecycle
 #   hb build --keep           ; leave the host running afterwards
-#   hb build --park           ; snapshot and stop it afterwards
+#   hb build --destroy        ; delete the host, keeping no snapshot
 #   hb build --follow         ; tail the build log
 #   hb build --host=<name>    ; use this host
 
@@ -36,7 +38,7 @@ s_usage=\
 "
 $breadcrumbs              ; the whole lifecycle
 $breadcrumbs --keep       ; leave the host running afterwards
-$breadcrumbs --park       ; snapshot and stop it afterwards
+$breadcrumbs --destroy    ; delete the host, keeping no snapshot
 $breadcrumbs --host=<n>   ; use this host
 "
 
@@ -51,6 +53,9 @@ fi
 source "${HYDRABOX_LIB:-${g_dir}/remote-tool/lib}/host.sh"
 # shellcheck source=../remote-tool/lib/mechanism.sh
 source "${HYDRABOX_LIB:-${g_dir}/remote-tool/lib}/mechanism.sh"
+# How Hydra is driven: the account, the project, the trigger.
+# shellcheck source=../remote-tool/lib/hydra.sh
+source "${HYDRABOX_LIB:-${g_dir}/remote-tool/lib}/hydra.sh"
 # The type of the project, and what it says is not synced. It is
 # worked out from the project, which is here, not from the host.
 # shellcheck source=../prep-tool/lib/project.sh
@@ -68,8 +73,18 @@ project="${project/#\~/$HOME}"
 # The host to build on. HB_HOST, or the default.
 default_host="${HB_HOST:-hydra.lab}"
 
+# The Hydra account, the project and the jobset.
+#
+# The project is the one the jobset lives in, and the jobset is the
+# project's own — ".jobsets" is the jobset that holds the jobsets a
+# project declares.
+hydra_user="${HYDRABOX_HYDRA_USER:-hydra}"
+hydra_project="${HYDRABOX_HYDRA_PROJECT:-hydrabox}"
+hydra_jobset="${HYDRABOX_HYDRA_JOBSET:-.jobsets}"
+
 KEEP=false
 PARK=false
+DESTROY=false
 FOLLOW=false
 host="${default_host}"
 
@@ -77,6 +92,7 @@ while [[ $# -gt 0 ]]; do
     case "$1" in
         --keep)   KEEP=true ;;
         --park)   PARK=true ;;
+        --destroy) DESTROY=true ;;
         --follow) FOLLOW=true ;;
         --host=*) host="${1#--host=}" ;;
         --confirm|--dry-run|--help|-H) ;;
@@ -216,110 +232,79 @@ echo
 echo "── 5. build ─────────────────────────────────────────────"
 started="$(date +%s)"
 
-# The build is the project's own mechanism when it has one — a
-# justfile, a Makefile — because a project that has a build system
-# knows how to build itself, and the type's mise task is only a
-# guess about its shape. A project with neither falls back to the
-# type's task, which a project's own mise.toml can replace.
+# The build goes through Hydra.
 #
-# The command is worked out here, on this machine, because the
-# project is here. The command runs on the host.
+# Hydra is not a build command: it is a queue. A project has jobsets,
+# a jobset has builds, and the evaluator builds them. So putting a
+# project's derivations through it is three steps, not one:
 #
-# The builds that go through Nix say so instead, and they are the
-# two commands that ask for it: "hb build-flake" builds the
-# project's own flake, and "hb build-nix" provides one and builds
-# through it.
-build_command="${HYDRABOX_BUILD_COMMAND:-$(hydrabox_build_command "$project")}"
-echo "build:  $build_command"
+#   1. the account that owns the project exists
+#   2. the project and its jobset exist
+#   3. the jobset is triggered, and the build is watched
+#
+# The project's own flake is what Hydra builds. Nothing here says what
+# the project is — the jobset says that, and the jobset is the
+# project's own.
+echo
+echo "build:  hydra"
 
-# The build runs in the tmux session, so that a dropped ssh does not
-# kill it: a thirty-minute build must not die because a laptop slept.
-#
-# The status is written to a file, because the ssh that starts the
-# build returns immediately — the build is still running long after
-# it does, and its exit status is what the report needs.
-session="${HYDRABOX_SESSION:-HydraBox}"
-remote_path="$(hydrabox_host_project_dir "$project")"
+# The account. It is made if it is not there, and its roles are set
+# if they are not right.
+if ! hydrabox_hydra_ensure_user "$hydra_user"; then
+    echo "error: could not make the Hydra account" >&2
+    "$g_path" release "$host" "${confirm_flag[@]}" || true
+    exit 1
+fi
 
-# The old status is cleared first.
+# The trigger, and then the watch.
 #
-# The status file is in the project's tree, so it comes home over the
-# session — and the next build would read the last build's status and
-# think it had already finished. A build that takes eight seconds
-# because it read the previous run's exit code is a build that never
-# ran.
-"$g_path" remote exec -- rm -f "$remote_path/.build.status" 2>/dev/null || true
+# The trigger returns the builds it started, and the jobset's
+# overview is polled until they are all finished. A build that failed
+# is a build that failed: Hydra says so, and the exit status says so
+# too.
+if ! trigger_out="$(hydrabox_hydra_trigger "$hydra_project" "$hydra_jobset")"; then
+    echo "error: could not trigger the jobset" >&2
+    "$g_path" release "$host" "${confirm_flag[@]}" || true
+    exit 1
+fi
 
-# The build runs under mise.
-#
-# The tools are installed by the prep, through mise, and mise puts
-# them in its own directory rather than on the PATH. A build that
-# runs outside mise's environment cannot see them: "make: go: No such
-# file or directory" is what a Go project says when the compiler is
-# installed but not on the PATH.
-#
-# So the build is run with "mise exec", which is the environment the
-# tools were installed into. It is the same thing hb does for itself.
-#
-# The task runs in the project.
-#
-# A task is run in the directory of the config that defines it, and
-# the build task is defined in the type's config — which lives in
-# /etc/mise. So "mise run build" would build in / and not find the
-# project at all.
-#
-# The task says where it belongs instead: the prep writes the type's
-# config with the project's path in the task's run line, so the
-# command is "cd <project> && cargo build". That is not the same as
-# "mise run -C", which only applies to tasks in project config.
-#
-# The tasks that are not mise tasks — "just build", "make build" —
-# are run in the shell's directory, which is the project already.
-"$g_path" remote exec -- \
-    "tmux new-session -d -s '$session' 'cd $remote_path && mise exec -- $build_command > $remote_path/_build.log 2>&1; echo EXIT=\$? > $remote_path/.build.status; sleep 3600'" || true
-
-# Watch for the status file the build writes when it finishes. The
-# build itself is not waited on over ssh — the session returns
-# immediately, and the status is polled here.
-#
-# The build's output goes to _build.log in the project's tree, so
-# that it comes home over the session along with the artefact. That
-# is where the answer to "why did it fail" is, and it is the same
-# place talos-build keeps it.
-echo "build:  running in tmux session '$session'"
-echo "build:  attach with: ssh <host> -t 'tmux attach -t $session'"
-echo "build:  log: _build.log (in the project, once it is home)"
+echo "build:  triggered: $trigger_out"
 
 waited=0
 build_rc=1
 while [[ $waited -lt "${HYDRABOX_BUILD_TIMEOUT:-3600}" ]]; do
-    status_line="$("$g_path" remote exec -- cat "$remote_path/.build.status" 2>/dev/null || true)"
-    if [[ "$status_line" == *"EXIT="* ]]; then
-        build_rc="$(echo "$status_line" | sed -n 's/.*EXIT=\([0-9]*\).*/\1/p')"
-        build_rc="${build_rc:-1}"
+    status_json="$(hydrabox_hydra_status "$hydra_project" "$hydra_jobset" 2>/dev/null || true)"
+
+    # The jobset's overview carries the counts: how many builds there
+    # are, and how many of them have failed or been succeeded.
+    total="$(printf '%s' "$status_json" | jq -r '.jobsets[]?.builds // 0' 2>/dev/null | head -1)"
+    failed="$(printf '%s' "$status_json" | jq -r '[.jobsets[]? | select(.status == 2 or .status == 3)] | length' 2>/dev/null)"
+    succeeded="$(printf '%s' "$status_json" | jq -r '[.jobsets[]? | select(.status == 0)] | length' 2>/dev/null)"
+
+    if [[ -n "$total" ]] && [[ "$total" != "0" ]] && [[ "$succeeded" == "$total" ]]; then
+        build_rc=0
         break
     fi
-    sleep 5
-    waited=$(( waited + 5 ))
-    [[ $(( waited % 30 )) -eq 0 ]] && echo "build:  still running (${waited}s)"
+    if [[ -n "$failed" ]] && [[ "$failed" != "0" ]]; then
+        build_rc=1
+        break
+    fi
+
+    sleep 10
+    waited=$(( waited + 10 ))
+    [[ $(( waited % 60 )) -eq 0 ]] && echo "build:  still running (${waited}s)"
 done
 
 if [[ $build_rc -ne 0 ]]; then
     build_status="failed"
-    echo "build:  FAILED (rc=$build_rc)"
-    # The last of the log, while the host is still there. The whole
-    # of it comes home with the session, but the tail is what says
-    # why, and saying it now saves a second trip.
+    echo "build:  FAILED"
     echo
-    echo "build:  the last of the log:"
-    "$g_path" remote exec -- tail -n 25 "$remote_path/_build.log" 2>/dev/null | sed 's/^/  /'
-    echo
+    echo "build:  the jobset said:"
+    printf '%s' "$status_json" | jq '.' 2>/dev/null | sed 's/^/  /'
 else
     build_status="ok"
     echo "build:  ok"
 fi
-
-elapsed="$(($(date +%s) - started))"
 
 # --- 6. release ------------------------------------------------------
 
@@ -328,6 +313,7 @@ echo "── 6. release ──────────────────�
 release_args=()
 $KEEP && release_args+=(--keep)
 $PARK && release_args+=(--park)
+$DESTROY && release_args+=(--destroy)
 if [[ ${#release_args[@]} -gt 0 ]]; then
     "$g_path" release "$host" "${release_args[@]}"
 else
@@ -355,12 +341,14 @@ if $KEEP; then
     echo "the host is still running, and still costing:"
     echo "  $cost_note"
     echo "release it with: hb release $host --confirm"
-elif $PARK; then
+elif $DESTROY; then
     echo
-    echo "the host is parked: snapshotted and stopped."
+    echo "the host is destroyed, snapshot and all."
 else
     echo
-    echo "the host is destroyed."
+    echo "the host is parked: snapshotted, and the server terminated."
+    echo "  its nix store goes with the snapshot, so the next build starts warm."
+    echo "  'hb resume' makes a server from the snapshot again."
 fi
 
 exit $release_rc

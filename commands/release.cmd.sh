@@ -64,6 +64,10 @@ while [[ $# -gt 0 ]]; do
     case "$1" in
         --keep)   KEEP=true ;;
         --destroy) DESTROY=true ;;
+        # --park is what the default does, so it is accepted and
+        # ignored: it says the same thing, and saying it should not
+        # be an error.
+        --park)   ;;
         --confirm|-Y) ;;
         --dry-run|-N) ;;
         --help|-H|-?) ;;
