@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# `hb release` — release the build host.
+# `"$g_path" release` — release the build host.
 #
 # The default is to **park** it: snapshot the disk, then terminate the
 # server. The snapshot is an image, so it outlives the server and
@@ -20,11 +20,11 @@
 # --keep it is left running.
 #
 # Usage:
-#   hb release                  ; park the default host
-#   hb release <name>           ; park this box
-#   hb release --destroy        ; delete it, keeping no snapshot
-#   hb release --keep           ; leave it running
-#   hb release --confirm        ; do it for real
+#   "$g_path" release                  ; park the default host
+#   "$g_path" release <name>           ; park this box
+#   "$g_path" release --destroy        ; delete it, keeping no snapshot
+#   "$g_path" release --keep           ; leave it running
+#   "$g_path" release --confirm        ; do it for real
 #
 # The session is terminated before the box goes. A two-way mutagen
 # session that outliving its host fails on every scan, so the session
@@ -93,7 +93,7 @@ cd "$box_dir" || exit 1
 # visible long after the build is over.
 echo
 echo "session: terminating"
-hb remote sync --terminate --confirm 2>/dev/null || true
+"$g_path" remote sync --terminate --confirm 2>/dev/null || true
 
 # The park, which is the default.
 #
@@ -110,7 +110,7 @@ if ! $KEEP && ! $DESTROY; then
     $CONFIRM && snapshot_args+=(--confirm)
     $DRYRUN && snapshot_args+=(--dry-run)
 
-    hb bashaform "$provider" snapshot "${snapshot_args[@]}" || {
+    "$g_path" bashaform "$provider" snapshot "${snapshot_args[@]}" || {
         echo "error: could not snapshot the host — it is still running" >&2
         exit 1
     }
@@ -121,14 +121,14 @@ if ! $KEEP && ! $DESTROY; then
     $CONFIRM && terminate_args+=(--confirm)
     $DRYRUN && terminate_args+=(--dry-run)
 
-    hb bashaform action "${terminate_args[@]}"
+    "$g_path" bashaform action "${terminate_args[@]}"
     rc=$?
 
     if [[ $rc -eq 0 ]] && $CONFIRM; then
         echo
         echo "parked:  the server is gone and its snapshot has the nix store in it."
         echo "         the next build starts warm, and costs only what the snapshot costs."
-        echo "         'hb resume' makes a server from the snapshot again."
+        echo "         '"$g_path" resume' makes a server from the snapshot again."
     fi
     exit $rc
 fi
@@ -151,5 +151,5 @@ $DRYRUN && destroy_args+=(--dry-run)
 # reads the provider out of the box and dispatches to it. On Hetzner
 # the disk is the server's own, so the server and its disk go
 # together — which is what a disposable host wants.
-hb bashaform action --terminate "${destroy_args[@]}"
+"$g_path" bashaform action --terminate "${destroy_args[@]}"
 exit $?

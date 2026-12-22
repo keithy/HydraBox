@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# `hb park` — park the build host.
+# `"$g_path" park` — park the build host.
 #
 # Snapshot the disk, then **terminate the server**. The snapshot is an
 # image, so it outlives the server and keeps the nix store — the
@@ -12,14 +12,14 @@
 # snapshot is cheaper to keep than a server, and it is what is
 # actually wanted — the store.
 #
-# This is the default release. `hb release` parks, and
-# `hb release --destroy` deletes without keeping a snapshot.
+# This is the default release. `"$g_path" release` parks, and
+# `"$g_path" release --destroy` deletes without keeping a snapshot.
 #
 # Usage:
-#   hb park                  ; park the default host
-#   hb park <name>           ; park this box
-#   hb park --confirm        ; do it for real
-#   hb park --keep=2         ; keep two snapshots, drop the rest
+#   "$g_path" park                  ; park the default host
+#   "$g_path" park <name>           ; park this box
+#   "$g_path" park --confirm        ; do it for real
+#   "$g_path" park --keep=2         ; keep two snapshots, drop the rest
 
 me "$BASH_SOURCE" #tradition
 
@@ -78,7 +78,7 @@ provider="$(jq -r '.box.provider // empty' "${box_dir}/.box.json")"
 # visible long after the build is over.
 echo
 echo "session: terminating"
-hb remote sync --terminate --confirm 2>/dev/null || true
+"$g_path" remote sync --terminate --confirm 2>/dev/null || true
 
 # The snapshot, then the terminate.
 #
@@ -92,7 +92,7 @@ snapshot_args=(--create)
 $CONFIRM && snapshot_args+=(--confirm)
 $DRYRUN && snapshot_args+=(--dry-run)
 
-hb bashaform "$provider" snapshot "${snapshot_args[@]}" || {
+"$g_path" bashaform "$provider" snapshot "${snapshot_args[@]}" || {
     echo "error: could not snapshot the host — it is still running" >&2
     exit 1
 }
@@ -104,7 +104,7 @@ terminate_args=(--terminate)
 $CONFIRM && terminate_args+=(--confirm)
 $DRYRUN && terminate_args+=(--dry-run)
 
-hb bashaform action "${terminate_args[@]}"
+"$g_path" bashaform action "${terminate_args[@]}"
 rc=$?
 
 # The snapshots are pruned after the server has gone, so that the
@@ -112,12 +112,12 @@ rc=$?
 if [[ $rc -eq 0 ]] && $CONFIRM; then
     echo
     echo "park:    pruning snapshots"
-    hb bashaform "$provider" snapshot --prune "$keep" --confirm >/dev/null 2>&1 || true
+    "$g_path" bashaform "$provider" snapshot --prune "$keep" --confirm >/dev/null 2>&1 || true
 
     echo
     echo "parked:  the server is gone and its snapshot has the nix store in it."
     echo "         the next build starts warm, and costs only what the snapshot costs."
-    echo "         'hb resume' makes a server from the snapshot again."
+    echo "         '"$g_path" resume' makes a server from the snapshot again."
 fi
 
 exit $rc

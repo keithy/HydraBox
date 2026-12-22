@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# `hb resume` — a build host again, from its snapshot.
+# `"$g_path" resume` — a build host again, from its snapshot.
 #
 # A parked host is a snapshot and no server: the server was
 # terminated, because a stopped server is still billed. So resuming
@@ -10,9 +10,9 @@
 # so that the session and the ssh reach the new host.
 #
 # Usage:
-#   hb resume                 ; resume the default host
-#   hb resume <name>          ; resume this box
-#   hb resume --confirm       ; do it for real
+#   "$g_path" resume                 ; resume the default host
+#   "$g_path" resume <name>          ; resume this box
+#   "$g_path" resume --confirm       ; do it for real
 
 me "$BASH_SOURCE" #tradition
 
@@ -70,7 +70,7 @@ reify_args=(--reify)
 $CONFIRM && reify_args+=(--confirm)
 $DRYRUN && reify_args+=(--dry-run)
 
-hb bashaform "$provider" snapshot "${reify_args[@]}" || {
+"$g_path" bashaform "$provider" snapshot "${reify_args[@]}" || {
     echo "error: could not resume the host" >&2
     exit 1
 }
@@ -81,7 +81,7 @@ echo
 echo "address: waiting for the instance to get one"
 address=""
 for _ in 1 2 3 4 5 6 7 8 9 10 11 12; do
-    address="$(cd "$box_dir" && hb bashaform action --ip 2>/dev/null | tail -1)"
+    address="$(cd "$box_dir" && "$g_path" bashaform action --ip 2>/dev/null | tail -1)"
     [[ "$address" == "NOTFOUND" || "$address" == "None" ]] && address=""
     [[ "$address" == hcloud:* || "$address" == Error:* ]] && address=""
     [[ -n "$address" ]] && break

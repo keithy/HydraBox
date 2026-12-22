@@ -204,7 +204,7 @@ echo "── 4. convert ──────────────────�
 #
 # A host that is already NixOS is left alone: the conversion is only
 # done when the host is not NixOS yet.
-if hb remote exec -- "test -e /etc/NIXOS" 2>/dev/null; then
+if "$g_path" remote exec -- "test -e /etc/NIXOS" 2>/dev/null; then
     echo "  the host is already NixOS — not converting it again"
 else
     convert_args=("--host=$host")
@@ -340,7 +340,7 @@ if $KEEP; then
     echo
     echo "the host is still running, and still costing:"
     echo "  $cost_note"
-    echo "release it with: hb release $host --confirm"
+    echo "release it with: "$g_path" release $host --confirm"
 elif $DESTROY; then
     echo
     echo "the host is destroyed, snapshot and all."
@@ -348,7 +348,7 @@ else
     echo
     echo "the host is parked: snapshotted, and the server terminated."
     echo "  its nix store goes with the snapshot, so the next build starts warm."
-    echo "  'hb resume' makes a server from the snapshot again."
+    echo "  '"$g_path" resume' makes a server from the snapshot again."
 fi
 
 exit $release_rc

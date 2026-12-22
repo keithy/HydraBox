@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# `hb convert` — turn the build host into a Hydra host.
+# `"$g_path" convert` — turn the build host into a Hydra host.
 #
 # Two steps, and they are in this order because the second needs the
 # first:
@@ -20,9 +20,9 @@
 # project's own flake is what Hydra builds.
 #
 # Usage:
-#   hb convert                 ; convert the host
-#   hb convert --channel=25.05 ; use this NixOS release
-#   hb convert --confirm       ; do it for real
+#   "$g_path" convert                 ; convert the host
+#   "$g_path" convert --channel=25.05 ; use this NixOS release
+#   "$g_path" convert --confirm       ; do it for real
 #
 # This is destructive: it replaces the host's operating system.
 
@@ -137,12 +137,12 @@ echo "pushing: $config_source"
 #
 # The file is written with a heredoc rather than a copy, because a
 # copy from /dev/stdin reads a pipe and can truncate it.
-if ! hb remote exec -- "mkdir -p /etc/nixos && cat > /etc/nixos/hydrabox.nix" < "$config_source"; then
+if ! "$g_path" remote exec -- "mkdir -p /etc/nixos && cat > /etc/nixos/hydrabox.nix" < "$config_source"; then
     echo "error: could not push the configuration" >&2
     exit 1
 fi
 
-if ! hb remote exec -- "ln -sfn hydrabox.nix /etc/nixos/configuration.nix"; then
+if ! "$g_path" remote exec -- "ln -sfn hydrabox.nix /etc/nixos/configuration.nix"; then
     echo "error: could not point the configuration at it" >&2
     exit 1
 fi

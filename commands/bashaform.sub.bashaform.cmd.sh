@@ -1,4 +1,4 @@
-# Dispatcher alias: `hb bashaform` -> the bashaform sub-suite.
+# Dispatcher alias: `"$g_path" bashaform` -> the bashaform sub-suite.
 #
 # bashaform is the provider layer: it knows how to launch a Hetzner
 # server, destroy one, take a snapshot, and find an instance's address.
@@ -19,7 +19,7 @@
 #     the estate's copy would read the estate's box model instead of
 #     hb's own.
 #
-#   * Nothing is shelled out to. hb bashaform hetzner launch runs in
+#   * Nothing is shelled out to. "$g_path" bashaform hetzner launch runs in
 #     hb's process, sharing hb's configuration and hb's environment.
 
 me "$BASH_SOURCE" #tradition

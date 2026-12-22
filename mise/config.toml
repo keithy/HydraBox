@@ -1,8 +1,8 @@
-# buildbox — the local toolchain.
+# hydrabox — the local toolchain.
 #
-# This is buildbox's own mise config: the tools buildbox itself needs
-# to rent a host, read the box model, and run a build. It is not the
-# project's config — a project that borrows buildbox brings its own
+# This is hydrabox's own mise config: the tools hydrabox itself needs
+# to rent a host, read the box model, and drive Hydra. It is not the
+# project's config — a project that borrows hydrabox brings its own
 # tools in its own mise.toml, and layers them over this.
 
 [tools]
@@ -19,3 +19,13 @@ mutagen = "latest"
 "github:TekWizely/bash-tpl" = "latest"
 jq = "latest"
 
+[env]
+# The path is spelled out rather than taken from ANGELBOX_SECRETS,
+# because MISE_CONFIG_FILE replaces the whole config hierarchy with
+# this one file — and the global config that sets ANGELBOX_SECRETS is
+# not read when the template below renders. A template cannot read a
+# variable that the file it is in does not define.
+#
+# The default is the estate's secrets location. A different one is
+# ANGELBOX_SECRETS, which the global mise config sets.
+_.file = "{{ env.HOME }}/realm/home.lab/secrets/angelbox.sops.json"

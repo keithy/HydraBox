@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# `hb rent` — create a build host.
+# `"$g_path" rent` — create a build host.
 #
 # A build host is disposable: it exists to run one build, and it is
 # destroyed afterwards. Renting it is the first step of a build, and
@@ -11,10 +11,10 @@
 # Hetzner server, it knows how to ask bashaform to.
 #
 # Usage:
-#   hb rent                    ; rent $HB_HOST, or the default
-#   hb rent <name>             ; rent this box
-#   hb rent --dry-run          ; print what would happen
-#   hb rent --confirm          ; rent it for real
+#   "$g_path" rent                    ; rent $HB_HOST, or the default
+#   "$g_path" rent <name>             ; rent this box
+#   "$g_path" rent --dry-run          ; print what would happen
+#   "$g_path" rent --confirm          ; rent it for real
 #
 # The project is $HB_PROJECT, or the current directory.
 
@@ -99,10 +99,10 @@ echo
 # takes seconds and asks about clouds this build has nothing to do
 # with.
 provider="$(jq -r '.box.provider // empty' "${box_dir}/.box.json")"
-status_out="$(cd "$box_dir" && hb bashaform "$provider" status 2>&1 || true)"
+status_out="$(cd "$box_dir" && "$g_path" bashaform "$provider" status 2>&1 || true)"
 if echo "$status_out" | grep -q "$host"; then
     echo "info: a server named '$host' already exists — using it" >&2
-    echo "      (run 'hb release $host' to destroy it)" >&2
+    echo "      (run '"$g_path" release $host' to destroy it)" >&2
     exit 0
 fi
 
@@ -141,7 +141,7 @@ for attempt in $(seq 1 "$attempts"); do
     # substitution in an assignment would trip set -e on failure,
     # so the status is taken with it.
     launch_rc=0
-    launch_out="$(hb bashaform launch "${launch_args[@]}" 2>&1)" || launch_rc=$?
+    launch_out="$("$g_path" bashaform launch "${launch_args[@]}" 2>&1)" || launch_rc=$?
     printf '%s\n' "$launch_out"
     [[ $launch_rc -eq 0 ]] && break
     # A capacity or transport failure is worth another try; anything
@@ -185,7 +185,7 @@ if [[ $launch_rc -eq 0 ]] && ! $DRYRUN; then
         # provider says so with "NOTFOUND", which is not an address,
         # so it is not taken for one. A transient API error prints a
         # third line, and that is not an address either.
-        address="$(cd "$box_dir" && hb bashaform action --ip 2>/dev/null | tail -1)"
+        address="$(cd "$box_dir" && "$g_path" bashaform action --ip 2>/dev/null | tail -1)"
         [[ "$address" == "NOTFOUND" || "$address" == "None" ]] && address=""
         [[ "$address" == hcloud:* || "$address" == Error:* ]] && address=""
         [[ -n "$address" ]] && break

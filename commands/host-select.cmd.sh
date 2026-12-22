@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# `hb host-select` — choose the build host, and write the configuration.
+# `"$g_path" host-select` — choose the build host, and write the configuration.
 #
 # The host sub-suite needs to know two things: where the host is, and
 # what is synced to it.
@@ -21,8 +21,8 @@
 # choice silent, and a build host is priced by the hour.
 #
 # Usage:
-#   hb host-select                    ; list the hosts
-#   hb host-select <name>             ; choose this host
+#   "$g_path" host-select                    ; list the hosts
+#   "$g_path" host-select <name>             ; choose this host
 #
 # The project is $HB_PROJECT, or the current directory.
 
