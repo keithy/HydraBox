@@ -117,8 +117,46 @@ fi
 
 # --- 1. the installer image ---------------------------------------------
 
+# The box has to be up before anything can be done to it. The rent
+# returns the address as soon as the provider has one, and the
+# operating system is still booting: ssh refuses the connection.
+echo
+echo "── 0. the box ─────────────────────────────────────────────"
+echo "  waiting for the box to answer ssh"
+
+waited=0
+answering=false
+while [[ $waited -lt 180 ]]; do
+    if "$g_path" remote exec -- "true" 2>/dev/null; then
+        answering=true
+        break
+    fi
+    sleep 5
+    waited=$(( waited + 5 ))
+done
+
+if [[ $answering != true ]]; then
+    echo "error: the box is not answering ssh" >&2
+    exit 1
+fi
+
+echo "  the box is answering"
+
+# The box may already be the installer — a conversion that failed
+# half way through leaves it there, and the conversion is then
+# resumed from the install rather than started again. The marker is
+# the root filesystem: the installer runs from RAM.
+already_installer=false
+if "$g_path" remote exec -- 'test "$(findmnt -no FSTYPE / 2>/dev/null)" = tmpfs' 2>/dev/null; then
+    already_installer=true
+fi
+
 echo
 echo "── 1. the installer image ──────────────────────────────────"
+
+if [[ $already_installer == true ]]; then
+    echo "  the box is already the installer — going straight to the install"
+else
 echo "  streaming the prebuilt NixOS installer, and kexecing into it"
 
 # The installer is streamed *to the box*, and unpacked *there*. It
@@ -158,6 +196,7 @@ if ! "$g_path" remote exec -- "/root/kexec/run" >/dev/null 2>&1; then
     # The connection is expected to die as the kernel is replaced.
     echo "  the connection dropped, which is what kexec does"
 fi
+fi
 
 # --- 2. wait for the installer ------------------------------------------
 
@@ -174,25 +213,25 @@ echo "  waiting for the box to come back as the installer"
 # root on the disk. Nothing else distinguishes them — the installer is
 # itself a NixOS system, and it has /etc/NIXOS and a system profile
 # of its own.
-waited=0
-up=false
-while [[ $waited -lt 300 ]]; do
-    if "$g_path" remote exec -- 'test "$(findmnt -no FSTYPE / 2>/dev/null)" = tmpfs' 2>/dev/null; then
-        up=true
-        break
+if [[ $already_installer != true ]]; then
+    waited=0
+    up=false
+    while [[ $waited -lt 300 ]]; do
+        if "$g_path" remote exec -- 'test "$(findmnt -no FSTYPE / 2>/dev/null)" = tmpfs' 2>/dev/null; then
+            up=true
+            break
+        fi
+        sleep 5
+        waited=$(( waited + 5 ))
+    done
+
+    if [[ $up != true ]]; then
+        echo "error: the box did not come back as the installer" >&2
+        exit 1
     fi
-    sleep 5
-    waited=$(( waited + 5 ))
-done
 
-if [[ $up != true ]]; then
-    echo "error: the box did not come back as the installer" >&2
-    exit 1
+    echo "  the box is the installer"
 fi
-
-echo "  the box is the installer"
-
-echo "  the box is the installer"
 
 # --- 3. nixos-anywhere, from inside -------------------------------------
 
@@ -208,7 +247,7 @@ echo "  nixos-anywhere, from inside the installer"
 # and the tar gets nothing. A tarball is a file, and a file crosses
 # an ssh connection.
 remote_flake="/root/hydrabox"
-tarball="$(mktemp -t hydrabox-flake).tar"
+tarball="$(mktemp -t hydrabox-flake.XXXXXX).tar"
 trap 'rm -f "$tarball" "$tarball.gz"' EXIT
 
 tar -C "$flake_dir" -cf "$tarball" . 2>/dev/null
