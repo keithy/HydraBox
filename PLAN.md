@@ -174,10 +174,38 @@ whole reason this tool exists.
 
 ## What is left
 
-- **The jobset.** Hydra needs a project and a jobset, and the jobset
-  is the project's own — a `release.nix` or, in the modern Hydra, a
-  declarative project whose specification comes from the project's
-  flake. Nothing yet creates one.
+- **The project and the jobset.** Hydra needs a project, and a
+  jobset within it, before anything can be triggered. The modern Hydra
+  reads the jobset straight from a **flake**, so the jobset is two
+  fields:
+
+  ```
+  type  = 1
+  flake = 'git+https://github.com/you/yourproject?ref=main'
+  ```
+
+  and the evaluator runs:
+
+  ```
+  nix-eval-jobs --flake <ref> \
+      --select "flake: flake.outputs.hydraJobs or flake.outputs.checks"
+  ```
+
+  So **the project adds nothing** — its flake already says what it
+  builds, in its own outputs. There is no `release.nix` and no
+  `spec.json`; both would describe the build twice.
+
+  The API is enough for all of it:
+
+  ```
+  PUT /project/<id>            create the project
+  PUT /jobset/<project>/<name> create the jobset, with type and flake
+  POST /api/push?jobsets=<project>:<jobset>&force=1   trigger it
+  ```
+
+  What HydraBox has to know: the project's **git URL**, because Hydra
+  fetches the flake into the store from there. That comes from the
+  project's own git remote.
 - **The account.** `hydra-create-user` makes the account that owns
   the projects, but the account needs a role, and which role depends
   on whether the host builds as well as evaluates.
