@@ -1,0 +1,5 @@
+Host *hydra*
+    User root
+    Port 22
+    IdentityFile /Users/keith/.ssh/hydrabox-key.pem
+    Hostname 91.98.135.188

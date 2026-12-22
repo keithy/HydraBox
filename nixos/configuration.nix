@@ -13,6 +13,20 @@
 { config, pkgs, lib, ... }:
 
 {
+  # --- the imports ------------------------------------------------------
+
+  # The NixOS module tree.
+  #
+  # The conversion leaves a configuration that imports nothing but
+  # its own hardware configuration, and a rebuild against that finds
+  # no modules at all — every option is unknown. So the module tree
+  # is imported here, and it is the same import the conversion is
+  # given: <nixpkgs/nixos>.
+  imports = [
+    <nixpkgs/nixos>
+    ./hardware-configuration.nix
+  ];
+
   # --- the host -------------------------------------------------------
 
   # The host is a build machine, so it is trusted: it runs the

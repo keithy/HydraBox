@@ -44,9 +44,9 @@
     "size": "large",
     "arch": "amd64",
     "provider": "hetzner",
-    "nixosChannel": "25.05"
+    "nixosChannel": "26.11"
   },
   "generated": {
-    "sources": "69f5e1d787f530349c0e0a0894335c794d07da529ea554ee40bb0b397aaad6bc"
+    "sources": "9dab27abe8fcb14091a7bdc0f9326f6ce4cd709d2f8788d28f3402ecaf15ccef"
   }
 }

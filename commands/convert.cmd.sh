@@ -75,7 +75,7 @@ cd "$box_dir" || exit 1
 
 # The NixOS release, from the box unless the caller says otherwise.
 if [[ -z "$channel" ]]; then
-    channel="$(jq -r '.meta.nixosChannel // "25.05"' "${box_dir}/.box.json")"
+    channel="$(jq -r '.meta.nixosChannel // "26.11"' "${box_dir}/.box.json")"
 fi
 
 echo "host:    $host"
@@ -87,28 +87,76 @@ echo
 echo "── infect ────────────────────────────────────────────────"
 echo "  this replaces the host's operating system with NixOS."
 
-infect_args=(--host="$host" "--channel-version=$channel")
-$CONFIRM && infect_args+=(--confirm)
-$DRYRUN && infect_args+=(--dry-run)
+# The infection runs *on the box*, over ssh.
+#
+# It cannot run here: the upstream script checks that it is root, and
+# it is not root on the machine that is doing the building. It has to
+# run as root on the host, because it writes over the host's boot
+# disk.
+#
+# The nixbox's own "nixos infect" does this the same way — it is a
+# verb that runs on the host, reached through the +nixos route. That
+# route does not exist yet: the box is plain Ubuntu, and the pack
+# that provides it is NixOS's. So the infection is driven over ssh
+# directly, and the nixbox is used afterwards, when the host is
+# NixOS and the route is there.
+#
+# The upstream script is the estate's: elitak/nixos-infect, the same
+# one the nixbox wraps.
+infect_url="${HYDRABOX_INFECT_URL:-https://raw.githubusercontent.com/elitak/nixos-infect/master/nixos-infect}"
 
-# The nixbox is the estate's own tool for this. It is imported as a
-# submodule rather than copied, and it is run from the box's
-# directory, because it resolves the box from where it is run.
-nixbox="${HYDRABOX_NIXBOX:-${g_dir}/nixbox}"
-
-if [[ ! -d "$nixbox" ]]; then
-    echo "error: nixbox is not there: $nixbox" >&2
-    echo "  it is a submodule: git submodule update --init --recursive" >&2
-    exit 1
+if ! $CONFIRM; then
+    echo "  would convert $host to nixos-$channel, over ssh, as root"
+    echo "  (the upstream script is $infect_url)"
+    exit 0
 fi
 
-if ! "$nixbox/nixos" infect "${infect_args[@]}"; then
+echo "  running the upstream script on the host, as root"
+echo "  url: $infect_url"
+
+if ! "$g_path" remote exec -- "NIX_CHANNEL='nixos-$channel' NIXOS_IMPORT='<nixpkgs/nixos>' bash -s" <<INFECT_SCRIPT
+set -e
+if ! curl -fsSL '$infect_url' | bash; then
+    echo "infect: nixos-infect failed" >&2
+    exit 1
+fi
+# The configuration the conversion left behind is kept, and the live
+# one is made a symlink to it — the estate's convention, so that the
+# configuration that is live is named.
+if [[ -e /etc/nixos/configuration.nix ]]; then
+    mv /etc/nixos/configuration.nix /etc/nixos/configuration.orig.nix
+    ln -s configuration.orig.nix /etc/nixos/configuration.nix
+fi
+rm -rf /old-root 2>/dev/null || true
+INFECT_SCRIPT
+then
     echo "error: the conversion failed" >&2
     exit 1
 fi
 
-if ! $CONFIRM; then
-    exit 0
+echo "  the host is now NixOS — it needs a reboot to be it"
+
+# The host reboots into NixOS, and the ssh connection is refused
+# while it is down. So the wait for it is part of the conversion:
+# without it, the configuration is pushed at a host that is still
+# coming up, and the push fails with "Connection reset by peer".
+echo
+echo "── reboot ────────────────────────────────────────────────"
+echo "  waiting for the host to come back as NixOS"
+
+waited=0
+while [[ $waited -lt 300 ]]; do
+    if "$g_path" remote exec -- "test -e /etc/NIXOS" 2>/dev/null; then
+        echo "  the host is back, and it is NixOS"
+        break
+    fi
+    sleep 5
+    waited=$(( waited + 5 ))
+done
+
+if [[ $waited -ge 300 ]]; then
+    echo "error: the host did not come back as NixOS" >&2
+    exit 1
 fi
 
 # --- 2. the configuration ---------------------------------------------

@@ -25,7 +25,7 @@
  *   hb rent --confirm            # actually launch
  *
  * Convert to NixOS:
- *   nixos infect --host=hydra.lab --channel-version=25.05 --confirm
+ *   nixos infect --host=hydra.lab --channel-version=26.11 --confirm
  *
  * Park:
  *   hb park --confirm
@@ -65,5 +65,5 @@ meta = new Dynamic {
     provider = "hetzner"
 
     // The NixOS release the host is converted to.
-    nixosChannel = "25.05"
+    nixosChannel = "26.11"
 }
