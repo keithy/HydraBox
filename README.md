@@ -5,7 +5,8 @@ to NixOS, runs [Hydra](https://nixos.org/hydra/) on it, builds a
 project's derivations, and **parks** the host — snapshotted, and the
 server terminated.
 
-It is a sibling of [buildbox](../buildbox), not a fork. The box
+It is a sibling of [buildbox](https://github.com/keithy/buildbox),
+not a fork. The box
 model, the remote machinery and the provider layer come from there;
 the lifecycle is different.
 
@@ -121,6 +122,30 @@ A host needs a key, and the key has two halves:
 ssh-keygen -t ed25519 -f ~/.ssh/hydrabox-key.pem -N "" -C hydrabox-key
 hcloud ssh-key create --name hydrabox-key --public-key "$(cat ~/.ssh/hydrabox-key.pem.pub)"
 ```
+
+## References
+
+[REFERENCES.md](REFERENCES.md) — the things worth reading.
+
+The short version:
+
+- **[hydra.nixos.org](https://hydra.nixos.org/)** — the Nix project's
+  own Hydra, and the best reference there is for what Hydra does,
+  because it does it
+- **[build 358027175](https://hydra.nixos.org/build/358027175)** —
+  Hydra building its own manual, seven seconds, every part visible.
+  It ends with the whole contract in one line:
+
+  ```bash
+  nix build 'github:NixOS/hydra/c99e487b...?narHash=sha256-...#hydraJobs.manual.x86_64-linux'
+  ```
+
+  The flake reference, and the attribute within it.
+- **[Hydra's own flake](https://github.com/NixOS/hydra/blob/master/flake.nix)** —
+  the canonical `hydraJobs` output, and the `http://[::1]:50051` that
+  the queue runner's address needs
+- **[the manual](https://hydra.nixos.org/build/358027175/download/1/hydra/)** —
+  which is itself the build product above
 
 ## Licence
 
