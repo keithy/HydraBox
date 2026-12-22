@@ -24,7 +24,7 @@
 #   hb host-select                    ; list the hosts
 #   hb host-select <name>             ; choose this host
 #
-# The project is $BB_PROJECT, or the current directory.
+# The project is $HB_PROJECT, or the current directory.
 
 me "$BASH_SOURCE" #tradition
 
@@ -43,13 +43,13 @@ if ! command -v jq &>/dev/null; then
 fi
 
 # shellcheck source=../remote-tool/lib/host.sh
-source "${BUILDBOX_LIB:-${g_dir}/remote-tool/lib}/host.sh"
+source "${HYDRABOX_LIB:-${g_dir}/remote-tool/lib}/host.sh"
 
-boxes_dir="${BUILDBOX_BOXES:-${g_dir}/boxes}"
+boxes_dir="${HYDRABOX_BOXES:-${g_dir}/boxes}"
 boxes_dir="${boxes_dir/#\~/$HOME}"
 
 # The project whose tree is synced to the host.
-project="${BB_PROJECT:-$PWD}"
+project="${HB_PROJECT:-$PWD}"
 project="${project/#\~/$HOME}"
 
 # A box may be named, or not.
@@ -117,13 +117,13 @@ if [[ ! -f "$box_json" ]]; then
     exit 1
 fi
 
-conf="$(HydraBox_host_write_config "$box_json" "$project")" || {
+conf="$(hydrabox_host_write_config "$box_json" "$project")" || {
     echo "error: could not write the host configuration for '$host'" >&2
     exit 1
 }
 
-remote="$(HydraBox_host_project_dir "$project")"
-target="$(HydraBox_host_ssh_target "$box_json")"
+remote="$(hydrabox_host_project_dir "$project")"
+target="$(hydrabox_host_ssh_target "$box_json")"
 
 echo "host:    $host"
 echo "project: $project"

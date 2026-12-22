@@ -19,24 +19,3 @@ mutagen = "latest"
 "github:TekWizely/bash-tpl" = "latest"
 jq = "latest"
 
-# The secrets.
-#
-# ANGELBOX_SECRETS is set in the global mise config and points at a
-# SOPS-encrypted secrets file. mise's `_.file` follows it, so that
-# the provider CLIs find their tokens in the environment.
-#
-# It is here and not only in mise/config.local.toml because
-# MISE_CONFIG_FILE replaces the whole config hierarchy with one file,
-# and bb sets that to this one — so that the tools bb uses resolve
-# wherever bb is run from, rather than depending on the project's
-# mise config. A local file beside this one would not be read.
-[env]
-# The path is spelled out rather than taken from ANGELBOX_SECRETS,
-# because MISE_CONFIG_FILE replaces the whole config hierarchy with
-# this one file — and the global config that sets ANGELBOX_SECRETS is
-# not read when the template below renders. A template cannot read a
-# variable that the file it is in does not define.
-#
-# The default is the estate's secrets location. A different one is
-# ANGELBOX_SECRETS, which the global mise config sets.
-_.file = "{{ env.HOME }}/realm/home.lab/secrets/angelbox.sops.json"

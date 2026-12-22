@@ -76,11 +76,11 @@ remote_project_dir="${PREP_REMOTE_PROJECT_DIR:-/root/project}"
 source "${PREP_LIB:-${my_dir}/../lib}/project.sh"
 
 # The type: what the project says it is, or what the caller says.
-project_type="${FORCE_TYPE:-$(HydraBox_project_type "$PROJECT_DIR")}"
-type_config="$(HydraBox_project_type_config "$project_type")"
+project_type="${FORCE_TYPE:-$(hydrabox_project_type "$PROJECT_DIR")}"
+type_config="$(hydrabox_project_type_config "$project_type")"
 
 # The project's own config, if it has one. It layers over the type's.
-project_config="$(HydraBox_project_config "$PROJECT_DIR" || true)"
+project_config="$(hydrabox_project_config "$PROJECT_DIR" || true)"
 
 # The type's config, with the project's own build tools added.
 #
@@ -92,11 +92,11 @@ project_config="$(HydraBox_project_config "$PROJECT_DIR" || true)"
 # TOML has no duplicate tables, and a second [tools] would make the
 # whole file invalid.
 has_justfile=false
-if HydraBox_project_has_justfile "$PROJECT_DIR"; then
+if hydrabox_project_has_justfile "$PROJECT_DIR"; then
     has_justfile=true
 fi
 
-type_config_body="$(HydraBox_project_type_config_body "$project_type" "$remote_project_dir")"
+type_config_body="$(hydrabox_project_type_config_body "$project_type" "$remote_project_dir")"
 if [[ "$has_justfile" == true ]]; then
     # Insert into the [tools] table, right after its header.
     type_config_body="$(printf '%s\n' "$type_config_body" | awk '

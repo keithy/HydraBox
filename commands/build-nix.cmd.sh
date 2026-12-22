@@ -46,24 +46,24 @@ if ! command -v jq &>/dev/null; then
 fi
 
 # shellcheck source=../remote-tool/lib/host.sh
-source "${BUILDBOX_LIB:-${g_dir}/remote-tool/lib}/host.sh"
+source "${HYDRABOX_LIB:-${g_dir}/remote-tool/lib}/host.sh"
 # shellcheck source=../remote-tool/lib/mechanism.sh
-source "${BUILDBOX_LIB:-${g_dir}/remote-tool/lib}/mechanism.sh"
+source "${HYDRABOX_LIB:-${g_dir}/remote-tool/lib}/mechanism.sh"
 # The flake, when the project has not got one.
 # shellcheck source=../remote-tool/lib/flake.sh
-source "${BUILDBOX_LIB:-${g_dir}/remote-tool/lib}/flake.sh"
+source "${HYDRABOX_LIB:-${g_dir}/remote-tool/lib}/flake.sh"
 # The type of the project: the flake's toolchain comes from it.
 # shellcheck source=../prep-tool/lib/project.sh
 source "${g_dir}/prep-tool/lib/project.sh"
 
-project="${BB_PROJECT:-$PWD}"
+project="${HB_PROJECT:-$PWD}"
 project="$(cd "$project" 2>/dev/null && pwd -P)" || {
-    echo "error: the project directory is not there: ${BB_PROJECT:-$PWD}" >&2
+    echo "error: the project directory is not there: ${HB_PROJECT:-$PWD}" >&2
     exit 1
 }
 
 # The type, which says what the shell carries.
-project_type="$(HydraBox_project_type "$project")"
+project_type="$(hydrabox_project_type "$project")"
 
 # The flake, if the project has not got one.
 #
@@ -72,7 +72,7 @@ project_type="$(HydraBox_project_type "$project")"
 if [[ -f "$project/flake.nix" ]]; then
     echo "flake:  the project has its own — leaving it alone"
 else
-    HydraBox_flake_write "$project" "$project_type" || {
+    hydrabox_flake_write "$project" "$project_type" || {
         echo "error: could not write the flake" >&2
         exit 1
     }
@@ -84,9 +84,9 @@ fi
 # The command is worked out here, because the project is here, and it
 # runs on the host inside the shell — so the toolchain is Nix's and
 # the build is the project's.
-build_command="$(HydraBox_build_command "$project")"
-export BUILDBOX_BUILD_COMMAND="nix develop --command $build_command"
-export BUILDBOX_PREP_NIX=true
+build_command="$(hydrabox_build_command "$project")"
+export HYDRABOX_BUILD_COMMAND="nix develop --command $build_command"
+export HYDRABOX_PREP_NIX=true
 
 # The flags go on to `hb build`, which does the lifecycle.
 #
@@ -95,8 +95,8 @@ export BUILDBOX_PREP_NIX=true
 # the command's own arguments, and --dry-run and --keep would be lost
 # with it.
 build_flags=()
-if [[ "${#BUILDBOX_ARGV[@]}" -gt 1 ]]; then
-    build_flags=("${BUILDBOX_ARGV[@]:1}")
+if [[ "${#HYDRABOX_ARGV[@]}" -gt 1 ]]; then
+    build_flags=("${HYDRABOX_ARGV[@]:1}")
 fi
 
 exec "$g_path" build "${build_flags[@]}"

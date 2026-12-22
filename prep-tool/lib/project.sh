@@ -59,16 +59,16 @@ HYDRABOX_PROJECT_EXTENSIONS=(
     "nim:.nim"
 )
 
-# HydraBox_project_config() — the project's own mise config.
+# hydrabox_project_config() — the project's own mise config.
 #
 # Usage:
-#   config="$(HydraBox_project_config "$project_dir")"
+#   config="$(hydrabox_project_config "$project_dir")"
 #
 # Prints the path of the project's mise.toml, or nothing if there is
 # none. The project directory only: a parent directory's mise.toml
 # belongs to the parent project, and the host is being prepared for
 # this one.
-HydraBox_project_config ()
+hydrabox_project_config ()
 {
     local project_dir="$1"
 
@@ -83,15 +83,15 @@ HydraBox_project_config ()
     return 1
 }
 
-# HydraBox_project_has_justfile() — does this project use a justfile?
+# hydrabox_project_has_justfile() — does this project use a justfile?
 #
 # Usage:
-#   HydraBox_project_has_justfile "$project_dir" && ...
+#   hydrabox_project_has_justfile "$project_dir" && ...
 #
 # The project may have a justfile but no mise config, and just is a
 # tool like any other — so the prep installs it when the project
 # needs it.
-HydraBox_project_has_justfile ()
+hydrabox_project_has_justfile ()
 {
     local project_dir="$1"
 
@@ -103,16 +103,16 @@ HydraBox_project_has_justfile ()
     return 1
 }
 
-# HydraBox_project_config_tool() — the tool the project's config names.#
+# hydrabox_project_config_tool() — the tool the project's config names.#
 # Usage:
-#   tool="$(HydraBox_project_config_tool "$config")"
+#   tool="$(hydrabox_project_config_tool "$config")"
 #
 # Prints the first tool in the [tools] table of a mise config, or
 # nothing if there is none. The first tool is the type: a project
 # whose config names go and rust is a Go project for the purpose of
 # choosing a base config, because Go is the one that needs a
 # compiler and Rust does not.
-HydraBox_project_config_tool ()
+hydrabox_project_config_tool ()
 {
     local config="$1"
     [[ -f "$config" ]] || return 1
@@ -134,10 +134,10 @@ HydraBox_project_config_tool ()
     return 0
 }
 
-# HydraBox_project_type() — what kind of project is this?
+# hydrabox_project_type() — what kind of project is this?
 #
 # Usage:
-#   type="$(HydraBox_project_type "$project_dir")"
+#   type="$(hydrabox_project_type "$project_dir")"
 #
 # Prints the type, or "base" if nothing matched. "base" is not an
 # error: a Makefile-driven C project or a shell script has no
@@ -156,16 +156,16 @@ HydraBox_project_config_tool ()
 # The search starts at the project directory and walks up, because a
 # monorepo has its marker at the root and its projects in
 # subdirectories.
-HydraBox_project_type ()
+hydrabox_project_type ()
 {
     local project_dir="$1"
 
     # The project's own declaration, when it has one.
     local config
-    config="$(HydraBox_project_config "$project_dir")" || config=""
+    config="$(hydrabox_project_config "$project_dir")" || config=""
     if [[ -n "$config" ]]; then
         local tool
-        tool="$(HydraBox_project_config_tool "$config")"
+        tool="$(hydrabox_project_config_tool "$config")"
         if [[ -n "$tool" ]]; then
             printf '%s' "$tool"
             return 0
@@ -220,10 +220,10 @@ HydraBox_project_type ()
 # from more than one place.
 project_lib_dir="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P)"
 
-# HydraBox_project_type_ignore() — the type's ignore list.
+# hydrabox_project_type_ignore() — the type's ignore list.
 #
 # Usage:
-#   ignore="$(HydraBox_project_type_ignore "$type")"
+#   ignore="$(hydrabox_project_type_ignore "$type")"
 #
 # What is not synced, for this type of project. A Rust project's
 # build directory holds the artefact as well as the rubbish, so the
@@ -231,7 +231,7 @@ project_lib_dir="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P)"
 #
 # A type with no list of its own has everything ignored that the
 # general list covers.
-HydraBox_project_type_ignore ()
+hydrabox_project_type_ignore ()
 {
     local type="$1"
     local types_dir="${PREP_TYPES_DIR:-${project_lib_dir}/../types}"
@@ -249,10 +249,10 @@ HydraBox_project_type_ignore ()
     return 0
 }
 
-# HydraBox_project_type_config() — the type's mise config.
+# hydrabox_project_type_config() — the type's mise config.
 #
 # Usage:
-#   config="$(HydraBox_project_type_config "$type")"
+#   config="$(hydrabox_project_type_config "$type")"
 #
 # Prints the path of the type's config in prep-tool/types/. A type
 # with no config of its own falls back to the base one.
@@ -263,7 +263,7 @@ HydraBox_project_type_ignore ()
 # — which is "/" on a build host — and "mise run -C" does not change
 # that, because it only applies to tasks in project config. So the
 # task says where it belongs.
-HydraBox_project_type_config ()
+hydrabox_project_type_config ()
 {
     local type="$1"
     local types_dir="${PREP_TYPES_DIR:-${project_lib_dir}/../types}"
@@ -277,22 +277,22 @@ HydraBox_project_type_config ()
     return 0
 }
 
-# HydraBox_project_type_config_body() — the type's config, with the
+# hydrabox_project_type_config_body() — the type's config, with the
 # project directory in it.
 #
 # Usage:
-#   body="$(HydraBox_project_type_config_body "$type" "$project_dir")"
+#   body="$(hydrabox_project_type_config_body "$type" "$project_dir")"
 #
 # The project's path is substituted for {{project}} in the task's
 # run line. It is substituted into the config as it is written, so
 # that the task on the host is a plain command with no placeholders
 # left in it.
-HydraBox_project_type_config_body ()
+hydrabox_project_type_config_body ()
 {
     local type="$1" project_dir="$2"
 
     local config
-    config="$(HydraBox_project_type_config "$type")"
+    config="$(hydrabox_project_type_config "$type")"
 
     [[ -f "$config" ]] || return 1
 
@@ -307,21 +307,21 @@ HydraBox_project_type_config_body ()
         "$config"
 }
 
-# HydraBox_project_tools() — the tools the project declares.
+# hydrabox_project_tools() — the tools the project declares.
 #
 # Usage:
-#   HydraBox_project_tools "$project_dir"
+#   hydrabox_project_tools "$project_dir"
 #
 # Prints the tool names, one per line, from the [tools] table of the
 # project's own mise config. This is what the report shows: the
 # operator can see what the host is about to be given before it is
 # given it.
-HydraBox_project_tools ()
+hydrabox_project_tools ()
 {
     local project_dir="$1"
 
     local config
-    config="$(HydraBox_project_config "$project_dir")" || return 1
+    config="$(hydrabox_project_config "$project_dir")" || return 1
     [[ -f "$config" ]] || return 1
 
     # The [tools] table runs until the next table header.

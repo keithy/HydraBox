@@ -46,13 +46,13 @@ HYDRABOX_FLAKE_TOOLS=(
     "cpp:stdenv.cc"
 )
 
-# HydraBox_flake_tools() — the nixpkgs packages for a type.
+# hydrabox_flake_tools() — the nixpkgs packages for a type.
 #
 # Usage:
-#   tools="$(HydraBox_flake_tools "$type")"
+#   tools="$(hydrabox_flake_tools "$type")"
 #
 # Prints the packages, space separated, for the development shell.
-HydraBox_flake_tools ()
+hydrabox_flake_tools ()
 {
     local type="$1"
 
@@ -65,10 +65,10 @@ HydraBox_flake_tools ()
     return 0
 }
 
-# HydraBox_flake_write() — write a development shell flake.
+# hydrabox_flake_write() — write a development shell flake.
 #
 # Usage:
-#   HydraBox_flake_write "$project_dir" "$type"
+#   hydrabox_flake_write "$project_dir" "$type"
 #
 # Writes <project_dir>/flake.nix, unless the project has one of its
 # own — a project that brought its own flake keeps it, and this says
@@ -77,7 +77,7 @@ HydraBox_flake_tools ()
 # The flake is written with the type's tools, and a comment saying
 # where it came from, so that anyone reading it later knows it was
 # generated and can be replaced.
-HydraBox_flake_write ()
+hydrabox_flake_write ()
 {
     local project_dir="$1" type="$2"
 
@@ -87,7 +87,7 @@ HydraBox_flake_write ()
     fi
 
     local tools
-    tools="$(HydraBox_flake_tools "$type")"
+    tools="$(hydrabox_flake_tools "$type")"
 
     # The build the project does, for the comment to show. It is the
     # command "bb build" would run, which is the one that runs inside

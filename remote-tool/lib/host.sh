@@ -49,13 +49,13 @@ HYDRABOX_REMOTE_BASE="${HYDRABOX_REMOTE_BASE:-/root}"
 # sourced by name.
 HYDRABOX_CONFIG_DIR="${HYDRABOX_CONFIG_DIR:-${g_dir:-.}/config}"
 
-# HydraBox_host_project_dir() — the remote path for a project.
+# hydrabox_host_project_dir() — the remote path for a project.
 #
 # Usage:
-#   remote_dir="$(HydraBox_host_project_dir "$project_dir")"
+#   remote_dir="$(hydrabox_host_project_dir "$project_dir")"
 #
 # The basename of the project directory, under HYDRABOX_REMOTE_BASE.
-HydraBox_host_project_dir ()
+hydrabox_host_project_dir ()
 {
     local project_dir="$1"
     local name="${project_dir##*/}"
@@ -70,10 +70,10 @@ HydraBox_host_project_dir ()
     printf '%s/%s' "$HYDRABOX_REMOTE_BASE" "$name"
 }
 
-# HydraBox_host_ssh_target() — the ssh target for a box.
+# hydrabox_host_ssh_target() — the ssh target for a box.
 #
 # Usage:
-#   target="$(HydraBox_host_ssh_target "$box_json")"
+#   target="$(hydrabox_host_ssh_target "$box_json")"
 #
 # The config_host is the ssh_config Host pattern; the user comes off
 # the Ssh orthogonal. Both are in the resolved model, so no pkl is
@@ -83,7 +83,7 @@ HydraBox_host_project_dir ()
 # disposable and is not in the estate's ~/.ssh/config, so ssh has
 # nothing to resolve the name against — it is given the address, the
 # user and the key directly.
-HydraBox_host_ssh_target ()
+hydrabox_host_ssh_target ()
 {
     local box_json="$1"
 
@@ -110,15 +110,15 @@ HydraBox_host_ssh_target ()
     fi
 }
 
-# HydraBox_host_ssh_key() — the private key for a box.
+# hydrabox_host_ssh_key() — the private key for a box.
 #
 # Usage:
-#   key="$(HydraBox_host_ssh_key "$box_json")"
+#   key="$(hydrabox_host_ssh_key "$box_json")"
 #
 # The key is the box's own, from the Ssh orthogonal. A build host has
 # a key of its own, so that the key it is reached with can be thrown
 # away with it.
-HydraBox_host_ssh_key ()
+hydrabox_host_ssh_key ()
 {
     local box_json="$1"
 
@@ -131,10 +131,10 @@ HydraBox_host_ssh_key ()
     printf '%s' "${key/#\~/$HOME}"
 }
 
-# HydraBox_host_write_ssh_config() — write the box's ssh_config.
+# hydrabox_host_write_ssh_config() — write the box's ssh_config.
 #
 # Usage:
-#   HydraBox_host_write_ssh_config "$box_json" "$address"
+#   hydrabox_host_write_ssh_config "$box_json" "$address"
 #
 # Writes <box dir>/box.ssh_config, which is what ssh reads to reach
 # the host: the name, the user, the port, the key, and the address.
@@ -146,7 +146,7 @@ HydraBox_host_ssh_key ()
 #
 # The name is a pattern with wildcards around it, so that it matches
 # the "prep^" prefixed form the estate reaches a disposable host by.
-HydraBox_host_write_ssh_config ()
+hydrabox_host_write_ssh_config ()
 {
     local box_json="$1" address="$2"
 
@@ -157,7 +157,7 @@ HydraBox_host_write_ssh_config ()
     box_dir="$(dirname "$box_json")"
     user="$(jq -r '.ssh.user // "root"' "$box_json" 2>/dev/null)"
     port="$(jq -r '.ssh.port // 22' "$box_json" 2>/dev/null)"
-    key="$(HydraBox_host_ssh_key "$box_json" 2>/dev/null || true)"
+    key="$(hydrabox_host_ssh_key "$box_json" 2>/dev/null || true)"
 
     {
         printf 'Host *%s*\n' "$host"
@@ -171,11 +171,11 @@ HydraBox_host_write_ssh_config ()
     return 0
 }
 
-# HydraBox_host_write_config() — write the remote configuration for a
+# hydrabox_host_write_config() — write the remote configuration for a
 # box and a project.
 #
 # Usage:
-#   HydraBox_host_write_config "$box_json" "$project_dir" [address]
+#   hydrabox_host_write_config "$box_json" "$project_dir" [address]
 #
 # The address is the instance's, when it is known. A build host that
 # has not been rented yet has none, and the box's name is used — which
@@ -192,7 +192,7 @@ HydraBox_host_write_ssh_config ()
 # A build host is disposable and there is only ever one, so the
 # configuration is three values rather than a list of hosts: where
 # the host is, what is synced to it, and what the session is called.
-HydraBox_host_write_config ()
+hydrabox_host_write_config ()
 {
     local box_json="$1" project_dir="$2" address="${3:-}"
 
@@ -200,9 +200,9 @@ HydraBox_host_write_config ()
     host="$(jq -r '.box.name // empty' "$box_json" 2>/dev/null)"
     [[ -z "$host" ]] && return 1
 
-    ssh_target="$(HydraBox_host_ssh_target "$box_json")" || return 1
-    ssh_key="$(HydraBox_host_ssh_key "$box_json" 2>/dev/null || true)"
-    remote="$(HydraBox_host_project_dir "$project_dir")"
+    ssh_target="$(hydrabox_host_ssh_target "$box_json")" || return 1
+    ssh_key="$(hydrabox_host_ssh_key "$box_json" 2>/dev/null || true)"
+    remote="$(hydrabox_host_project_dir "$project_dir")"
 
     # The address, when it is known, replaces the name in the target.
     if [[ -n "$address" ]]; then
@@ -252,7 +252,7 @@ REMOTE_LOCAL_DIR='${project_dir}'
 #
 # The dots become dashes: mutagen rejects a session name with a dot
 # in it, and a build host's name is "amd64.large.hetzner".
-REMOTE_SESSION='HydraBox-${project_name}-${host//./-}'
+REMOTE_SESSION='hydrabox-${project_name}-${host//./-}'
 EOF
 
     printf '%s' "$conf"

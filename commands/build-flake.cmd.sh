@@ -37,16 +37,16 @@ if ! command -v jq &>/dev/null; then
 fi
 
 # shellcheck source=../remote-tool/lib/host.sh
-source "${BUILDBOX_LIB:-${g_dir}/remote-tool/lib}/host.sh"
+source "${HYDRABOX_LIB:-${g_dir}/remote-tool/lib}/host.sh"
 # shellcheck source=../remote-tool/lib/mechanism.sh
-source "${BUILDBOX_LIB:-${g_dir}/remote-tool/lib}/mechanism.sh"
+source "${HYDRABOX_LIB:-${g_dir}/remote-tool/lib}/mechanism.sh"
 # The type of the project, and what it says is not synced.
 # shellcheck source=../prep-tool/lib/project.sh
 source "${g_dir}/prep-tool/lib/project.sh"
 
-project="${BB_PROJECT:-$PWD}"
+project="${HB_PROJECT:-$PWD}"
 project="$(cd "$project" 2>/dev/null && pwd -P)" || {
-    echo "error: the project directory is not there: ${BB_PROJECT:-$PWD}" >&2
+    echo "error: the project directory is not there: ${HB_PROJECT:-$PWD}" >&2
     exit 1
 }
 
@@ -75,8 +75,8 @@ fi
 #
 # The copy goes into _out/, which is where the artefact comes home
 # to.
-export BUILDBOX_BUILD_COMMAND="nix build && cp -rL result _out"
-export BUILDBOX_PREP_NIX=true
+export HYDRABOX_BUILD_COMMAND="nix build && cp -rL result _out"
+export HYDRABOX_PREP_NIX=true
 
 # The flags go on to `hb build`, which does the lifecycle.
 #
@@ -85,8 +85,8 @@ export BUILDBOX_PREP_NIX=true
 # the command's own arguments, and --dry-run and --keep would be lost
 # with it.
 build_flags=()
-if [[ "${#BUILDBOX_ARGV[@]}" -gt 1 ]]; then
-    build_flags=("${BUILDBOX_ARGV[@]:1}")
+if [[ "${#HYDRABOX_ARGV[@]}" -gt 1 ]]; then
+    build_flags=("${HYDRABOX_ARGV[@]:1}")
 fi
 
 exec "$g_path" build "${build_flags[@]}"

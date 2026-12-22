@@ -33,10 +33,10 @@ HYDRABOX_MECHANISM_RECIPES=(
     "make:default"
 )
 
-# HydraBox_project_mechanism() — what does this project build with?
+# hydrabox_project_mechanism() — what does this project build with?
 #
 # Usage:
-#   mechanism="$(HydraBox_project_mechanism "$project_dir")"
+#   mechanism="$(hydrabox_project_mechanism "$project_dir")"
 #
 # Prints "<mechanism>:<recipe>" — "just:build", "make:pkg-bin" — or
 # nothing if the project has neither a justfile nor a Makefile.
@@ -45,7 +45,7 @@ HYDRABOX_MECHANISM_RECIPES=(
 # justfile, the recipes are asked of the justfile itself: a recipe
 # that is not there is not a candidate. For a Makefile, the targets
 # are asked of make.
-HydraBox_project_mechanism ()
+hydrabox_project_mechanism ()
 {
     local project_dir="$1"
 
@@ -92,20 +92,20 @@ HydraBox_project_mechanism ()
     return 1
 }
 
-# HydraBox_build_command() — the command that builds the project.
+# hydrabox_build_command() — the command that builds the project.
 #
 # Usage:
-#   cmd="$(HydraBox_build_command "$project_dir")"
+#   cmd="$(hydrabox_build_command "$project_dir")"
 #
 # Prints the command line to run on the host. It is the project's own
 # mechanism when it has one, and the type's mise task when it does
 # not.
-HydraBox_build_command ()
+hydrabox_build_command ()
 {
     local project_dir="$1"
 
     local mechanism
-    if mechanism="$(HydraBox_project_mechanism "$project_dir")"; then
+    if mechanism="$(hydrabox_project_mechanism "$project_dir")"; then
         local mech recipe
         mech="${mechanism%%:*}"
         recipe="${mechanism#*:}"

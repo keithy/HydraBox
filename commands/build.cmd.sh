@@ -48,25 +48,25 @@ if ! command -v jq &>/dev/null; then
 fi
 
 # shellcheck source=../remote-tool/lib/host.sh
-source "${BUILDBOX_LIB:-${g_dir}/remote-tool/lib}/host.sh"
+source "${HYDRABOX_LIB:-${g_dir}/remote-tool/lib}/host.sh"
 # shellcheck source=../remote-tool/lib/mechanism.sh
-source "${BUILDBOX_LIB:-${g_dir}/remote-tool/lib}/mechanism.sh"
+source "${HYDRABOX_LIB:-${g_dir}/remote-tool/lib}/mechanism.sh"
 # The type of the project, and what it says is not synced. It is
 # worked out from the project, which is here, not from the host.
 # shellcheck source=../prep-tool/lib/project.sh
 source "${g_dir}/prep-tool/lib/project.sh"
 
-boxes_dir="${BUILDBOX_BOXES:-${g_dir}/boxes}"
+boxes_dir="${HYDRABOX_BOXES:-${g_dir}/boxes}"
 boxes_dir="${boxes_dir/#\~/$HOME}"
 
 # The project to build. It is the current directory unless the
 # project says otherwise — a project that runs the build from its own
 # root needs no configuration at all.
-project="${BB_PROJECT:-$PWD}"
+project="${HB_PROJECT:-$PWD}"
 project="${project/#\~/$HOME}"
 
-# The host to build on. BB_HOST, or the default.
-default_host="${BB_HOST:-amd64.large.hetzner}"
+# The host to build on. HB_HOST, or the default.
+default_host="${HB_HOST:-hydra.lab}"
 
 KEEP=false
 PARK=false
@@ -111,7 +111,7 @@ echo
 # The remote configuration, written before the host is rented: the
 # session and the remote commands both need it, and the session name
 # carries the project and the host.
-conf="$(HydraBox_host_write_config "${box_dir}/.box.json" "$project")" || {
+conf="$(hydrabox_host_write_config "${box_dir}/.box.json" "$project")" || {
     echo "error: could not write the host configuration" >&2
     exit 1
 }
@@ -166,7 +166,7 @@ echo "── 3. sync ───────────────────�
 # What is not synced is the project's own answer: the type of the
 # project says which of its build directories holds the rubbish and
 # which holds the thing that was built.
-remote_ignore="$(HydraBox_project_type_ignore "$(HydraBox_project_type "$project")")"
+remote_ignore="$(hydrabox_project_type_ignore "$(hydrabox_project_type "$project")")"
 if ! REMOTE_IGNORE="$remote_ignore" "$g_path" remote sync "${confirm_flag[@]}"; then
     echo "error: could not start the sync session" >&2
     "$g_path" release "$host" "${confirm_flag[@]}" || true
@@ -176,33 +176,38 @@ fi
 # --- 4. prep ---------------------------------------------------------
 
 echo
-echo "── 4. prep ──────────────────────────────────────────────"
-# The prep script is generated here and sent over: the build host
-# has the project's tree and nothing else, so the script that
-# prepares it has to travel with the build.
-prep_script="$(mktemp)"
-trap 'rm -f "$prep_script"' EXIT
-
-# The script is generated here and sent over. Two directories matter:
-# the local one, where the project is and where its type is worked
-# out, and the remote one, where the project is on the host and where
-# the toolchain is installed.
+echo "── 4. convert ────────────────────────────────────────────"
+# The host is converted into a Hydra host: its OS is replaced with
+# NixOS, and Hydra is put on it.
 #
-# PREP_NIX says the build goes through Nix, whatever the project's
-# language — which is what the two Nix builds ask for.
-PREP_PROJECT_DIR="$project" \
-PREP_REMOTE_PROJECT_DIR="$(HydraBox_host_project_dir "$project")" \
-PREP_NIX="${BUILDBOX_PREP_NIX:-false}" \
-    bash "$g_path" prep _default --print > "$prep_script" || {
-    echo "error: could not generate the prep script" >&2
-    "$g_path" release "$host" "${confirm_flag[@]}" || true
-    exit 1
-}
+# This is not a prep — there is no toolchain to install, because the
+# host's own configuration declares what it has. The conversion is
+# destructive and it takes a while: it writes a NixOS image over the
+# boot disk, relaunches the instance against the written disk, and
+# then rebuilds the host with the Hydra configuration.
+#
+# A host that is already NixOS is left alone: the conversion is only
+# done when the host is not NixOS yet.
+if hb remote exec -- "test -e /etc/NIXOS" 2>/dev/null; then
+    echo "  the host is already NixOS — not converting it again"
+else
+    convert_args=("--host=$host")
+    $CONFIRM && convert_args+=(--confirm)
+    $DRYRUN && convert_args+=(--dry-run)
 
-if ! "$g_path" remote exec -- bash -s < "$prep_script"; then
-    echo "error: the host could not be prepared" >&2
-    "$g_path" release "$host" "${confirm_flag[@]}" || true
-    exit 1
+    if ! "$g_path" convert "${convert_args[@]}"; then
+        echo "error: the host could not be converted" >&2
+        "$g_path" release "$host" "${confirm_flag[@]}" || true
+        exit 1
+    fi
+
+    # The conversion relaunches the instance, so the host is at a new
+    # address. The remote configuration is rewritten with it.
+    if ! "$g_path" host-select "$host" --confirm; then
+        echo "error: could not find the host's new address" >&2
+        "$g_path" release "$host" "${confirm_flag[@]}" || true
+        exit 1
+    fi
 fi
 
 # --- 5. build --------------------------------------------------------
@@ -224,7 +229,7 @@ started="$(date +%s)"
 # two commands that ask for it: "hb build-flake" builds the
 # project's own flake, and "hb build-nix" provides one and builds
 # through it.
-build_command="${BUILDBOX_BUILD_COMMAND:-$(HydraBox_build_command "$project")}"
+build_command="${HYDRABOX_BUILD_COMMAND:-$(hydrabox_build_command "$project")}"
 echo "build:  $build_command"
 
 # The build runs in the tmux session, so that a dropped ssh does not
@@ -233,8 +238,8 @@ echo "build:  $build_command"
 # The status is written to a file, because the ssh that starts the
 # build returns immediately — the build is still running long after
 # it does, and its exit status is what the report needs.
-session="${BUILDBOX_SESSION:-HydraBox}"
-remote_path="$(HydraBox_host_project_dir "$project")"
+session="${HYDRABOX_SESSION:-HydraBox}"
+remote_path="$(hydrabox_host_project_dir "$project")"
 
 # The old status is cleared first.
 #
@@ -287,7 +292,7 @@ echo "build:  log: _build.log (in the project, once it is home)"
 
 waited=0
 build_rc=1
-while [[ $waited -lt "${BUILDBOX_BUILD_TIMEOUT:-3600}" ]]; do
+while [[ $waited -lt "${HYDRABOX_BUILD_TIMEOUT:-3600}" ]]; do
     status_line="$("$g_path" remote exec -- cat "$remote_path/.build.status" 2>/dev/null || true)"
     if [[ "$status_line" == *"EXIT="* ]]; then
         build_rc="$(echo "$status_line" | sed -n 's/.*EXIT=\([0-9]*\).*/\1/p')"

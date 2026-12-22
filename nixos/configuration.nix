@@ -1,0 +1,78 @@
+# The Hydra host's configuration.
+#
+# This is the *host's* configuration, not the project's. It says what
+# the host is — a Hydra CI server — and not what it builds. The
+# project's own flake is what Hydra builds, and the two must not be
+# confused: this file is HydraBox's, and it never goes near the
+# project.
+#
+# It is pushed to the host's /etc/nixos/configuration.nix and the
+# host is rebuilt with it. The rebuild is what installs Hydra, and
+# the Hydra services come up with the host.
+
+{ config, pkgs, lib, ... }:
+
+{
+  # --- the host -------------------------------------------------------
+
+  # The host is a build machine, so it is trusted: it runs the
+  # builds, and the builds are the estate's own.
+  nix.settings.trusted-users = [ "root" "@hydra" "@hydra-builder" ];
+
+  # Hydra builds in /nix/store, and the store is what the snapshot is
+  # for. It is given room.
+  fileSystems."/nix".device = "/dev/disk/by-label/nixos";
+  boot.loader.grub.enable = true;
+  boot.loader.grub.device = "/dev/sda";
+
+  # --- Hydra ----------------------------------------------------------
+
+  services.hydra.enable = true;
+
+  # The web interface, and the websocket server that streams the
+  # build logs into it.
+  services.hydra.ws.enable = true;
+  services.hydra.port = 3000;
+  services.hydra.listenHost = "0.0.0.0";
+
+  # The build agent. This is the thing that runs the derivations, and
+  # it connects back to the queue runner.
+  services.hydra-builder.enable = true;
+
+  # The queue runner's gRPC endpoint, and the builder's address for
+  # it. They are set together, because they are two ends of one
+  # connection and a builder pointing at the wrong port is a build
+  # that never starts.
+  services.hydra.queueRunner.grpc.address = "127.0.0.1";
+  services.hydra.queueRunner.grpc.port = 50051;
+  services.hydra-builder.queueRunnerAddr = "127.0.0.1:50051";
+
+  # The database. The queue and the build history live here, and
+  # they survive a host being parked: the snapshot has them.
+  services.postgresql.enable = true;
+  services.hydra.dbUrl = "postgres://hydra@localhost/hydra";
+
+  # Hydra's own configuration, beyond the module's options.
+  services.hydra.extraConfig = ''
+    builder-restart-delay = 5
+    manual-freeze = true
+  '';
+
+  # --- the box --------------------------------------------------------
+
+  networking.hostName = "hydra";
+  services.openssh.enable = true;
+  services.openssh.settings.PermitRootLogin = "yes";
+
+  # The store is on the root disk, which is what the snapshot
+  # captures. That is the whole point of parking.
+  environment.systemPackages = with pkgs; [
+    git
+    jq
+    curl
+  ];
+
+  # --- the module's own bookkeeping -----------------------------------
+
+  system.stateVersion = "25.05";
+}

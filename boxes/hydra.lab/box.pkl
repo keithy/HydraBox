@@ -1,5 +1,5 @@
 /*
- * box.pkl — amd64.large.hetzner (Hetzner cx43 Hydra host).
+ * box.pkl — hydra.lab - amd64.large.hetzner (Hetzner cx43 Hydra host).
  *
  * A disposable CI host: 8 vCPU / 16GB on x86, in Nuremberg, rented,
  * converted to NixOS, and parked — snapshotted and stopped — rather
@@ -20,12 +20,12 @@
  * the one to reach for when a build needs headroom.
  *
  * Launch:
- *   cd ~/code/HydraBox/boxes/amd64.large.hetzner
+ *   cd ~/code/HydraBox/boxes/hydra.lab
  *   hb rent                      # dry-run
  *   hb rent --confirm            # actually launch
  *
  * Convert to NixOS:
- *   nixos infect --host=amd64.large.hetzner --channel-version=25.05 --confirm
+ *   nixos infect --host=hydra.lab --channel-version=25.05 --confirm
  *
  * Park:
  *   hb park --confirm
@@ -38,13 +38,17 @@ import "shape.pkl" as shape
 import "../../bashaform/hetzner/_location/locations.pkl" as loc
 
 box: shape.HostBox = new {
-    name = "amd64.large.hetzner"
+    name = "hydra"
+    family = "lab"
     desc = "Hetzner cx43 x86 Hydra host (8 vCPU / 16GB) — parked, not destroyed"
     location = loc.nbg1
     instance = shape.cx43_ubuntu_24_04
 }
 
 ssh: shape.Ssh = new {
+    // The name ssh reaches the host by: hydra.lab, the same way the
+    // estate's other boxes are named — the name and the family.
+    config_host = "hydra.lab"
     keyName = "hydrabox-key"
     user = "root"
     keyFile = "~/.ssh/hydrabox-key.pem"

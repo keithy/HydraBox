@@ -37,7 +37,7 @@ source "${HYDRABOX_LIB:-${g_dir}/remote-tool/lib}/host.sh"
 boxes_dir="${HYDRABOX_BOXES:-${g_dir}/boxes}"
 boxes_dir="${boxes_dir/#\~/$HOME}"
 
-default_host="${HB_HOST:-amd64.large.hetzner}"
+default_host="${HB_HOST:-hydra.lab}"
 
 want=""
 while [[ $# -gt 0 ]]; do
@@ -97,8 +97,8 @@ echo "address: $address"
 
 # The box's ssh_config and the remote configuration are both
 # rewritten, so that ssh reaches the new server where it is.
-buildbox_host_write_ssh_config "${box_dir}/.box.json" "$address" >/dev/null
-buildbox_host_write_config "${box_dir}/.box.json" "${HB_PROJECT:-$PWD}" "$address" >/dev/null
+hydrabox_host_write_ssh_config "${box_dir}/.box.json" "$address" >/dev/null
+hydrabox_host_write_config "${box_dir}/.box.json" "${HB_PROJECT:-$PWD}" "$address" >/dev/null
 
 echo
 echo "resumed: the host is back, at $address, with the store it had."

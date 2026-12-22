@@ -11,12 +11,12 @@
 # Hetzner server, it knows how to ask bashaform to.
 #
 # Usage:
-#   hb rent                    ; rent $BB_HOST, or the default
+#   hb rent                    ; rent $HB_HOST, or the default
 #   hb rent <name>             ; rent this box
 #   hb rent --dry-run          ; print what would happen
 #   hb rent --confirm          ; rent it for real
 #
-# The project is $BB_PROJECT, or the current directory.
+# The project is $HB_PROJECT, or the current directory.
 
 me "$BASH_SOURCE" #tradition
 
@@ -36,14 +36,14 @@ if ! command -v jq &>/dev/null; then
 fi
 
 # shellcheck source=../remote-tool/lib/host.sh
-source "${BUILDBOX_LIB:-${g_dir}/remote-tool/lib}/host.sh"
+source "${HYDRABOX_LIB:-${g_dir}/remote-tool/lib}/host.sh"
 
-boxes_dir="${BUILDBOX_BOXES:-${g_dir}/boxes}"
+boxes_dir="${HYDRABOX_BOXES:-${g_dir}/boxes}"
 boxes_dir="${boxes_dir/#\~/$HOME}"
 
 # The default host: the cheapest large x86 box. A build host that is
 # not asked for is not chosen for its speed, only for its price.
-default_host="${BB_HOST:-amd64.large.hetzner}"
+default_host="${HB_HOST:-hydra.lab}"
 
 want=""
 while [[ $# -gt 0 ]]; do
@@ -132,7 +132,7 @@ $DRYRUN && launch_args+=(--dry-run)
 # Only those failures are retried. A missing ssh key or a bad
 # request will fail the same way every time, and repeating it just
 # delays the error.
-attempts="${BUILDBOX_LAUNCH_ATTEMPTS:-5}"
+attempts="${HYDRABOX_LAUNCH_ATTEMPTS:-5}"
 launch_rc=1
 for attempt in $(seq 1 "$attempts"); do
     [[ $attempt -gt 1 ]] && echo "retrying the launch (attempt $attempt of $attempts)" >&2
@@ -197,10 +197,10 @@ if [[ $launch_rc -eq 0 ]] && ! $DRYRUN; then
         # The box's ssh_config gets the address, so that ssh reaches
         # the host by its name and the address is where it belongs —
         # with the machine, not in the model.
-        HydraBox_host_write_ssh_config "${box_dir}/.box.json" "$address" >/dev/null
+        hydrabox_host_write_ssh_config "${box_dir}/.box.json" "$address" >/dev/null
         # The remote configuration is rewritten with the address in
         # it, so that the remote commands reach the host.
-        HydraBox_host_write_config "${box_dir}/.box.json" "${BB_PROJECT:-$PWD}" "$address" >/dev/null
+        hydrabox_host_write_config "${box_dir}/.box.json" "${HB_PROJECT:-$PWD}" "$address" >/dev/null
     else
         echo "address: not yet — the build will wait for the host to answer" >&2
     fi

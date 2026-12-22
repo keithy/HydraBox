@@ -72,7 +72,7 @@ remote_path="${remote_target#*:}"
 
 # The session name carries the project and the host, so two projects
 # sharing a host do not collide.
-session_name="${REMOTE_SESSION:-HydraBox-${remote_host}}"
+session_name="${REMOTE_SESSION:-hydrabox-${remote_host}}"
 
 # The shared library: how the host is reached, and how a command is
 # given a time.

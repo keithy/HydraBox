@@ -1,0 +1,62 @@
+# Build outputs
+_out/
+_build.log
+
+# Buildbox's own build outputs, if it is ever built on itself
+*.iso
+*.img
+
+# The box model's resolved model is NOT ignored here, unlike every
+# other box in the estate.
+#
+# It is a derived file: `read_box` writes it from box.pkl, and one
+# command regenerates it exactly. It cannot replace box.pkl — the
+# provider commands all go through read_box, which requires the pkl
+# source — so committing it buys no functionality.
+#
+# It is committed for readability. A build host box is a specification
+# someone wants to read, and the resolved model says in one place what
+# the shape, region, image and key actually are, without running pkl.
+#
+# The cost is drift: it is the resolved model, so it disagrees with
+# box.pkl the moment either changes, and nothing errors. Refresh it
+# when box.pkl changes:
+#
+#     cd boxes/<name> && bf <provider> box
+#
+# (see boxes/README.md)
+
+# macOS
+.DS_Store
+
+# Mutagen project files, if a box sync is ever run from here
+.mutagen.*.yml
+.mutagen.*.yml.lock
+
+# The generated host configuration.
+#
+# `bb host-select` writes config/default.conf: the flat host form
+# the remote sub-suite reads, translated from the box model. It is
+# runtime state — it names the project being built and the host it is
+# being built on, neither of which belongs in version control.
+#
+# It is regenerated, never edited. See remote-tool/lib/host.sh.
+config/default.conf
+
+# The local mise configuration.
+#
+# mise/config.local.toml is where the credentials live: it points at
+# the SOPS-encrypted secrets file, and mise's `_.file` follows it so
+# that the provider CLIs (hcloud, aws) find their tokens in the
+# environment.
+#
+# It is the estate's convention — ~/angelbox/.gitignore ignores
+# mise.local.toml for the same reason — and it names a path that
+# differs per machine, so it cannot be committed usefully.
+#
+# The tools themselves are in mise/config.toml, which is committed.
+mise/config.local.toml
+mise.local.toml
+
+# Probe mirror dir, generated in a box dir by `angel probe`
+(probed)

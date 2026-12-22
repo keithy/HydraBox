@@ -1,8 +1,8 @@
 {
   "box": {
-    "name": "amd64.large.hetzner",
-    "family": "hetzner",
-    "fullName": "amd64.large.hetzner",
+    "name": "hydra",
+    "family": "lab",
+    "fullName": "hydra.lab",
     "desc": "Hetzner cx43 x86 Hydra host (8 vCPU / 16GB) — parked, not destroyed",
     "provider": "hetzner",
     "instanceId": "",
@@ -26,7 +26,7 @@
   "ssh": {
     "user": "root",
     "port": 22,
-    "config_host": "amd64.large.hetzner",
+    "config_host": "hydra.lab",
     "keyName": "hydrabox-key",
     "keyFile": "~/.ssh/hydrabox-key.pem"
   },
@@ -36,10 +36,10 @@
       "/etc",
       "/boot/.box.json"
     ],
-    "to": "/Users/keith/code/HydraBox/boxes/amd64.large.hetzner/(probed)"
+    "to": "/Users/keith/code/HydraBox/boxes/hydra.lab/(probed)"
   },
   "meta": {
-    "costNote": "Hetzner cx43: ~€0.026/hr net, and a snapshot to keep",
+    "costNote": "Hetzner cx43: ~€0.026/hr while it runs; a stopped server is still billed, so a parked host is a snapshot",
     "purpose": "Disposable large x86 Hydra CI host — parked between builds",
     "size": "large",
     "arch": "amd64",
@@ -47,6 +47,6 @@
     "nixosChannel": "25.05"
   },
   "generated": {
-    "sources": "547b8e43d34220a9c9dde6d450a6f3936404ca12ea6f4e36dabddae25f73650f"
+    "sources": "69f5e1d787f530349c0e0a0894335c794d07da529ea554ee40bb0b397aaad6bc"
   }
 }
