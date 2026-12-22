@@ -175,9 +175,10 @@ whole reason this tool exists.
 ## What is left
 
 - **The project and the jobset.** Hydra needs a project, and a
-  jobset within it, before anything can be triggered. The modern Hydra
-  reads the jobset straight from a **flake**, so the jobset is two
-  fields:
+  jobset within it, before anything can be triggered.
+
+  The modern Hydra reads the jobset straight from a **flake**, so the
+  jobset is two fields — `type` and `flake`:
 
   ```
   type  = 1
@@ -188,20 +189,27 @@ whole reason this tool exists.
 
   ```
   nix-eval-jobs --flake <ref> \
-      --select "flake: flake.outputs.hydraJobs or flake.outputs.checks"
+      --select "flake: flake.outputs.hydraJobs or flake.outputs.checks or (throw ...)"
   ```
 
-  So **the project adds nothing** — its flake already says what it
-  builds, in its own outputs. There is no `release.nix` and no
-  `spec.json`; both would describe the build twice.
+  **The attribute is not set anywhere.** The evaluator hard-codes it:
+  `hydraJobs` if the flake has it, else `checks`, else it throws. So
+  the project needs no changes at all — its flake already has
+  `checks`, and `nix flake check` is what a CI would run anyway.
 
-  The API is enough for all of it:
+  **Neither the project nor the jobset has to be written by hand.**
+  The web interface does it:
 
-  ```
-  PUT /project/<id>            create the project
-  PUT /jobset/<project>/<name> create the jobset, with type and flake
-  POST /api/push?jobsets=<project>:<jobset>&force=1   trigger it
-  ```
+  | | |
+  | --- | --- |
+  | the project | `PUT /project/<id>` — name, displayname, owner |
+  | the jobset | `PUT /jobset/<project>/<name>` — type, flake |
+  | the UI | `/project/create-project` and `/project/<p>/create-jobset` |
+  | the trigger | `POST /api/push?jobsets=<project>:<jobset>&force=1` |
+
+  The jobset's form has a **Flake / Legacy** radio button and a
+  **Flake URI** field, and `flake` is a validated parameter of the
+  jobset update (`oneOf([0, 1])` for the type).
 
   What HydraBox has to know: the project's **git URL**, because Hydra
   fetches the flake into the store from there. That comes from the
