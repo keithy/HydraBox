@@ -9,16 +9,26 @@
 # It is a module of the flake beside it, and the flake is what
 # nixos-anywhere installs onto the box. The disk is the flake's other
 # module: disko.nix says what the disk is.
-#
-# The hardware configuration is generated during the install, and is
-# imported here. Without it the boot is left to guess, and a box that
-# does not boot is a box that has to be thrown away.
 
-{ config, pkgs, lib, ... }:
+{ config, pkgs, lib, modulesPath, ... }:
 
 {
+  # The hardware, from the profile rather than from a generated file.
+  #
+  # The generated hardware configuration declares the filesystems as
+  # well — and disko declares them too, and two declarations of the
+  # same thing is a conflict: the install fails with "conflicting
+  # definition values" unless one of them gives way. disko's is the
+  # right one, because it is the declared layout, and it is what the
+  # snapshot captures.
+  #
+  # So the generated file is not imported. The qemu-guest profile
+  # carries the kernel modules and the initrd's knowledge of the
+  # virtio devices, and it is what the nixos-anywhere examples use
+  # for the same reason.
   imports = [
-    ./hardware-configuration.nix
+    (modulesPath + "/installer/scan/not-detected.nix")
+    (modulesPath + "/profiles/qemu-guest.nix")
   ];
 
   # --- the host -------------------------------------------------------
@@ -37,6 +47,17 @@
   services.hydra.port = 3000;
   services.hydra.listenHost = "0.0.0.0";
 
+  # The base URL of the web interface. The module has no default for
+  # it: it is what goes into the links in the notification emails,
+  # and a module cannot know what the outside world calls this box.
+  services.hydra.hydraURL = "http://hydra.lab:3000";
+
+  # The sender of the notification emails, for the same reason. The
+  # box does not send mail — there is no mail server on it, and the
+  # notifications are noise for a box that builds things — but the
+  # module needs an address to put in the From: field.
+  services.hydra.notificationSender = "hydra@hydra.lab";
+
   # The build agent. This is the thing that runs the derivations, and
   # it connects back to the queue runner.
   services.hydra-builder.enable = true;
@@ -45,9 +66,14 @@
   # it. They are set together, because they are two ends of one
   # connection and a builder pointing at the wrong port is a build
   # that never starts.
+  #
+  # The builder's address carries the scheme, and it must: a bare
+  # "host:port" leaves the client to guess, and it guesses TLS — and
+  # there is no certificate here, because the queue runner is only
+  # reachable over the loopback.
   services.hydra.queueRunner.grpc.address = "127.0.0.1";
   services.hydra.queueRunner.grpc.port = 50051;
-  services.hydra-builder.queueRunnerAddr = "127.0.0.1:50051";
+  services.hydra-builder.queueRunnerAddr = "http://127.0.0.1:50051";
 
   # The database is not declared here.
   #

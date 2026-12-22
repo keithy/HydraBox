@@ -77,10 +77,9 @@ fi
 cd "$box_dir" || exit 1
 
 target="$(hydrabox_host_ssh_target "${box_dir}/.box.json")"
-address="${target##*@}"
-address="${address%%:*}"
+address="$(hydrabox_host_address "${box_dir}/.box.json")"
 
-if [[ -z "$address" ]] || [[ "$address" == "$target" ]]; then
+if [[ -z "$address" ]]; then
     echo "error: the box has no address yet — rent it first" >&2
     exit 1
 fi
@@ -98,15 +97,6 @@ flake_dir="${g_dir}/nixos"
 
 if [[ ! -f "${flake_dir}/flake.nix" ]]; then
     echo "error: no host flake: ${flake_dir}/flake.nix" >&2
-    exit 1
-fi
-
-# The nixbox: the estate's own tool for the installer.
-nixbox="${HYDRABOX_NIXBOX:-${g_dir}/nixbox}"
-
-if [[ ! -d "$nixbox" ]]; then
-    echo "error: nixbox is not there: $nixbox" >&2
-    echo "  it is a submodule: git submodule update --init --recursive" >&2
     exit 1
 fi
 
@@ -131,16 +121,32 @@ echo
 echo "── 1. the installer image ──────────────────────────────────"
 echo "  streaming the prebuilt NixOS installer, and kexecing into it"
 
-ramboot_args=(--host="$host" --confirm)
-if ! "$g_path" remote exec -- "mkdir -p /root/kexec" >/dev/null 2>&1; then
-    echo "error: the host is not answering ssh" >&2
-    exit 1
-fi
+# The installer is streamed *to the box*, and unpacked *there*. It
+# cannot be built here: a plain Ubuntu box has no nix, and building
+# the image would need one. That is why there is a prebuilt one — the
+# community's, from nixos-images.
+#
+# The URL is the estate's own: the nixbox's ramboot-installer verb
+# names the same image. It runs on the box it is pointed at, over
+# ssh, so the download and the unpack are run on the box.
+installer_url="https://github.com/nix-community/nixos-images/releases/latest/download/nixos-kexec-installer-noninteractive-x86_64-linux.tar.gz"
 
-# The installer is streamed by the nixbox's own verb, run against the
-# box. It is a local verb that reaches the box over ssh, so it is
-# driven from the box's directory, where it resolves the box.
-if ! ( cd "$box_dir" && "$nixbox/nixos" ramboot-installer "${ramboot_args[@]}" ); then
+case "$(uname -m)" in
+    x86_64) arch_suffix="x86_64-linux" ;;
+    aarch64|arm64) arch_suffix="aarch64-linux" ;;
+    *)
+        echo "error: unsupported architecture: $(uname -m)" >&2
+        exit 1
+        ;;
+esac
+installer_url="https://github.com/nix-community/nixos-images/releases/latest/download/nixos-kexec-installer-noninteractive-${arch_suffix}.tar.gz"
+
+if ! "$g_path" remote exec -- "
+    set -e
+    mkdir -p /root/kexec
+    curl -fsSL '$installer_url' | tar -xzf - -C /root/kexec --strip-components=1
+    ls -l /root/kexec/run /root/kexec/bzImage /root/kexec/initrd
+"; then
     echo "error: could not stream the installer image" >&2
     exit 1
 fi
@@ -160,11 +166,18 @@ echo "── 2. the installer ────────────────�
 echo "  waiting for the box to come back as the installer"
 
 # The installer keeps the box's ssh host keys, so the known_hosts entry
-# still matches. The wait is for the box to answer at all.
+# still matches. The wait is for the box to answer at all, and for it
+# to be the installer rather than the system it was.
+#
+# The marker is the root filesystem: the installer runs entirely in
+# RAM, so its root is a tmpfs. The Ubuntu box it replaces has its
+# root on the disk. Nothing else distinguishes them — the installer is
+# itself a NixOS system, and it has /etc/NIXOS and a system profile
+# of its own.
 waited=0
 up=false
 while [[ $waited -lt 300 ]]; do
-    if "$g_path" remote exec -- "test -e /etc/NIXOS" 2>/dev/null; then
+    if "$g_path" remote exec -- 'test "$(findmnt -no FSTYPE / 2>/dev/null)" = tmpfs' 2>/dev/null; then
         up=true
         break
     fi
@@ -176,6 +189,8 @@ if [[ $up != true ]]; then
     echo "error: the box did not come back as the installer" >&2
     exit 1
 fi
+
+echo "  the box is the installer"
 
 echo "  the box is the installer"
 
@@ -226,6 +241,7 @@ echo
 echo "── 4. the box, rebooted ────────────────────────────────────"
 echo "  waiting for the box to come back as NixOS"
 
+# The installed system has /etc/NIXOS, and the installer does not.
 waited=0
 while [[ $waited -lt 300 ]]; do
     if "$g_path" remote exec -- "test -e /etc/NIXOS" 2>/dev/null; then
