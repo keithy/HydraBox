@@ -1,0 +1,89 @@
+#!/usr/bin/env bash
+# remote-tool/bin/known-hosts — forget a build host's address.
+#
+# A build host is disposable: it is deleted and recreated, and the
+# provider reuses its address. The address comes back with a
+# different host key, and ssh refuses a changed key — "REMOTE HOST
+# IDENTIFICATION HAS CHANGED" — for a machine that was never the
+# same machine twice.
+#
+# The askpass helper answers the question when the key is *unknown*,
+# but a *changed* key is fatal under every checking mode: ssh
+# compares it with what it has and refuses before asking. So the
+# stale entry has to go first.
+#
+# This is the estate's own reset^ pattern:
+#
+#   Host reset^*
+#       PermitLocalCommand yes
+#       LocalCommand ssh-keygen -R %h
+#
+# applied automatically, because a build host cannot be reached
+# otherwise.
+#
+# The file it works on is buildbox's own, not the user's: a build
+# host's key says nothing, and recording it in the user's permanent
+# known_hosts only leaves a stale entry behind that makes the next
+# build fail. The user's file is left exactly as it was.
+
+set -euo pipefail
+
+address="${1:-}"
+if [[ -z "$address" ]]; then
+    echo "usage: known-hosts <address>" >&2
+    exit 1
+fi
+
+known_hosts="${SSH_KNOWN_HOSTS:-$HOME/.ssh/known_hosts}"
+[[ -f "$known_hosts" ]] || exit 0
+
+# ssh-keygen -R removes every entry for the host and says what it
+# did. It is quiet about a host it does not know.
+#
+# It refuses to touch a file it does not consider valid — and a
+# known_hosts that has been through a few removals can hold lines
+# it calls invalid. So the removal is done by hand when ssh-keygen
+# declines: the entries for the address go, and everything else
+# stays.
+if ssh-keygen -R "$address" -f "$known_hosts" >/dev/null 2>&1; then
+    exit 0
+fi
+
+# ssh-keygen would not touch the file. Take out the entries for this
+# address by hand.
+#
+# An entry is a line whose first field is the address — the host, or
+# a pattern that matches it. The key type and the key follow it.
+# A line that begins with a space is a continuation of the entry
+# above it, and belongs with it.
+tmp="$(mktemp)"
+awk -v host="$address" '
+    {
+        # A line that starts with whitespace continues the entry
+        # above: it goes with whatever was kept.
+        if ($0 ~ /^[ \t]/) {
+            if (keep) print
+            next
+        }
+
+        # The first field is the host, or a comma-separated list of
+        # patterns. The entry is kept unless one of them is this
+        # address.
+        keep = 1
+        first = $1
+        n = split(first, parts, ",")
+        for (i = 1; i <= n; i++) {
+            if (parts[i] == host) { keep = 0; break }
+        }
+        if (keep) print
+    }
+' "$known_hosts" > "$tmp"
+
+if [[ -s "$tmp" ]]; then
+    cat "$tmp" > "$known_hosts"
+else
+    : > "$known_hosts"
+fi
+rm -f "$tmp"
+
+exit 0

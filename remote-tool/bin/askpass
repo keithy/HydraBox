@@ -1,0 +1,22 @@
+#!/usr/bin/env bash
+# remote-tool/bin/askpass — answer mutagen's host key prompt.
+#
+# Mutagen reaches the remote end of a session with ssh, and ssh asks
+# about the host key when it does not recognise the address. The
+# prompt is "Please type 'yes', 'no' or the fingerprint:", and
+# mutagen runs it through SSH_ASKPASS with SSH_ASKPASS_REQUIRE=force
+# so that it does not need a terminal.
+#
+# The answer is "yes", because the host key of a disposable build
+# host proves nothing: the box is deleted and recreated, the provider
+# reuses the address, and the next host comes back at the same IP
+# with a different key. Refusing it stops every build after the
+# first, and accepting it is the estate's own convention — its
+# preparation.ssh_config answers the same prompt with the same pair
+# of options for a host reached as "prep^$host".
+#
+# The key itself is not checked, which is what the pair of options in
+# that ssh_config says: the host key is not pinned, so there is
+# nothing to compare against.
+
+printf 'yes\n'

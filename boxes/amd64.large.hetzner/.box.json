@@ -1,0 +1,52 @@
+{
+  "box": {
+    "name": "amd64.large.hetzner",
+    "family": "hetzner",
+    "fullName": "amd64.large.hetzner",
+    "desc": "Hetzner cx43 x86 Hydra host (8 vCPU / 16GB) — parked, not destroyed",
+    "provider": "hetzner",
+    "instanceId": "",
+    "label": "",
+    "location": {
+      "location": "nbg1",
+      "locationName": "Nuremberg, Germany",
+      "networkZone": "eu-central"
+    },
+    "instance": {
+      "shape": "cx43",
+      "spec": "8 vCPU.16GB.SSD",
+      "docs": "https://www.hetzner.com/cloud#pricing",
+      "image": "ubuntu-24.04",
+      "userData": ""
+    },
+    "hcloudConfig": "DEFAULT",
+    "hcloudConfigFile": "~/.config/hcloud/config",
+    "extraOptions": {}
+  },
+  "ssh": {
+    "user": "root",
+    "port": 22,
+    "config_host": "amd64.large.hetzner",
+    "keyName": "hydrabox-key",
+    "keyFile": "~/.ssh/hydrabox-key.pem"
+  },
+  "probe": {
+    "enable": true,
+    "from": [
+      "/etc",
+      "/boot/.box.json"
+    ],
+    "to": "/Users/keith/code/HydraBox/boxes/amd64.large.hetzner/(probed)"
+  },
+  "meta": {
+    "costNote": "Hetzner cx43: ~€0.026/hr net, and a snapshot to keep",
+    "purpose": "Disposable large x86 Hydra CI host — parked between builds",
+    "size": "large",
+    "arch": "amd64",
+    "provider": "hetzner",
+    "nixosChannel": "25.05"
+  },
+  "generated": {
+    "sources": "547b8e43d34220a9c9dde6d450a6f3936404ca12ea6f4e36dabddae25f73650f"
+  }
+}

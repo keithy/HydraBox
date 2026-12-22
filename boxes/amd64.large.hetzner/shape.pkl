@@ -1,0 +1,28 @@
+// Per-box shape facade re-export.
+//
+// The Hetzner provider has no facade.pkl of its own (the OCI provider
+// does), so the box names the types and constants it needs directly.
+// See ../examples-hc/micro.demo/shape.pkl for the same pattern.
+//
+// The path here is relative to the box directory, which is
+// HydraBox/boxes/<name> — so ../../bashaform is HydraBox/bashaform,
+// the submodule.
+
+import "../../bashaform/hetzner/lib/box.pkl" as bx
+import "../../bashaform/hetzner/_instance/cx43.ubuntu-24.04.pkl" as inst
+import "../../bashaform/picklebox/components/ssh.pkl" as sshM
+import "../../bashaform/picklebox/components/probe.pkl" as pbM
+
+typealias HostBox = bx.HetznerBox
+typealias Ssh = sshM.Ssh
+typealias Probe = pbM.Probe
+
+cx43_ubuntu_24_04 = inst.cx43_ubuntu_24_04
+
+defaults: Dynamic = new {
+    resolver = "../../bashaform/picklebox/resolvers/simple-host.pkl"
+    probe = new Probe {
+        from { "/etc"; "/boot/.box.json" }
+        to = "(probed)"
+    }
+}

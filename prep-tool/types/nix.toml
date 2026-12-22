@@ -1,0 +1,23 @@
+# The Nix project type's mise config.
+#
+# Written to /etc/mise/config.toml on the build host. A project with
+# its own mise.toml layers over this one — see types/go.toml for why.
+#
+# Nix is not in mise's tool registry, so it does not appear in the
+# [tools] table. It is installed by the prep script instead, from the
+# official installer — the same way the estate's `nixos install nix`
+# does it.
+#
+# The build task is `nix build`, which builds the flake's default
+# output. A project that wants a different output says so in its own
+# mise.toml, and that replaces this task.
+
+# What is not synced, for this type.
+#
+# The syntax is docker's, so a "!" at the front takes a path back out
+# of the ignore list.
+ignore = '.git/*,node_modules/*,result,target/*,*.tmp'
+
+[tasks.build]
+description = "build the project's Nix flake"
+run = "cd {{project}} && nix build"

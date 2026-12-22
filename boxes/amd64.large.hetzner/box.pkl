@@ -1,0 +1,65 @@
+/*
+ * box.pkl — amd64.large.hetzner (Hetzner cx43 Hydra host).
+ *
+ * A disposable CI host: 8 vCPU / 16GB on x86, in Nuremberg, rented,
+ * converted to NixOS, and parked — snapshotted and stopped — rather
+ * than destroyed.
+ *
+ * The parking is the point. A Hydra host holds a nix store: the
+ * artefacts it has built, and the substituted paths they depend on.
+ * Destroying the host throws that away, and the next build starts by
+ * fetching it all again.
+ *
+ * The naming is <arch>.<size>.<provider>: arch is amd64 or arm,
+ * size is large (16GB) or vlarge (32GB).
+ *
+ * cx43 is the shared-CPU x86 line — the same 8 vCPU / 16GB as the
+ * dedicated cpx42 for a quarter of the price. A Hydra host runs the
+ * evaluator, the database and the web interface as well as the
+ * builds, so it wants more than a plain build host does; vlarge is
+ * the one to reach for when a build needs headroom.
+ *
+ * Launch:
+ *   cd ~/code/HydraBox/boxes/amd64.large.hetzner
+ *   hb rent                      # dry-run
+ *   hb rent --confirm            # actually launch
+ *
+ * Convert to NixOS:
+ *   nixos infect --host=amd64.large.hetzner --channel-version=25.05 --confirm
+ *
+ * Park:
+ *   hb park --confirm
+ *
+ * Unpark:
+ *   hb resume --confirm
+ */
+
+import "shape.pkl" as shape
+import "../../bashaform/hetzner/_location/locations.pkl" as loc
+
+box: shape.HostBox = new {
+    name = "amd64.large.hetzner"
+    desc = "Hetzner cx43 x86 Hydra host (8 vCPU / 16GB) — parked, not destroyed"
+    location = loc.nbg1
+    instance = shape.cx43_ubuntu_24_04
+}
+
+ssh: shape.Ssh = new {
+    keyName = "hydrabox-key"
+    user = "root"
+    keyFile = "~/.ssh/hydrabox-key.pem"
+    port = 22
+}
+
+meta = new Dynamic {
+    costNote = "Hetzner cx43: ~€0.026/hr while it runs; a stopped server is still billed, so a parked host is a snapshot"
+    purpose = "Disposable large x86 Hydra CI host — parked between builds"
+
+    // The size and arch the resolver matches on.
+    size = "large"
+    arch = "amd64"
+    provider = "hetzner"
+
+    // The NixOS release the host is converted to.
+    nixosChannel = "25.05"
+}

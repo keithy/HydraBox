@@ -1,0 +1,25 @@
+# The base project type's mise config.
+#
+# Written to /etc/mise/config.toml on the build host when the project
+# type is not one buildbox knows, or when the project asks for no
+# particular type.
+#
+# It declares no tools. A project with no mise.toml, and no marker
+# file that says what it is, gets the base packages from the
+# distribution — git, make, a compiler — and nothing from mise.
+#
+# The build task is the generic one: make, if there is a Makefile.
+# A project with no Makefile and no mise config of its own has not
+# said how it is built, and the error says so rather than guessing.
+
+# What is not synced, for this type.
+#
+# The syntax is docker's, so a "!" at the front takes a path back out
+# of the ignore list.
+ignore = '.git/*,node_modules/*,result,target/*,*.tmp'
+
+[tools]
+
+[tasks.build]
+description = "build the project"
+run = "cd {{project}} && make"

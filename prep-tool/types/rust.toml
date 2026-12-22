@@ -1,0 +1,30 @@
+# The Rust project type's mise config.
+#
+# Written to /etc/mise/config.toml on the build host. A project with
+# its own mise.toml layers over this one — see types/go.toml for why.
+#
+# The Rust version is not pinned here. A project's Cargo.toml can ask
+# for one with a rust-toolchain.toml. "latest" is the fallback for a
+# project that does not say.
+
+# What is not synced, for this type.
+#
+# The build directory is over a gigabyte of compiled artefacts, and
+# syncing it would cost more time than the build. But the thing that
+# was built is in there too - target/release/<name> - and that is the
+# whole point of the exercise.
+#
+# The order matters. The release directory is taken back first, the
+# build directories are ignored, and the intermediate files are put
+# back: the binary comes home, the rest stays behind.
+#
+# The syntax is docker's, so a "!" at the front takes a path back out
+# of the ignore list.
+ignore = '.git/*,node_modules/*,result,target/*,!target/release/*,target/release/deps/*,target/release/build/*,target/release/incremental/*,*.tmp'
+
+[tools]
+rust = "latest"
+
+[tasks.build]
+description = "build the project"
+run = "cd {{project}} && cargo build --release"

@@ -1,0 +1,17 @@
+# The Nim project type's mise config.
+#
+# Written to /etc/mise/config.toml on the build host. A project with
+# its own mise.toml layers over this one — see types/go.toml for why.
+
+# What is not synced, for this type.
+#
+# The syntax is docker's, so a "!" at the front takes a path back out
+# of the ignore list.
+ignore = '.git/*,node_modules/*,result,target/*,*.tmp'
+
+[tools]
+nim = "latest"
+
+[tasks.build]
+description = "build the project"
+run = "cd {{project}} && nimble build"

@@ -1,0 +1,8 @@
+[submodule "bashaform"]
+	path = bashaform
+	url = https://gitlab.com/angelbox/bashaform.git
+	branch = beta
+[submodule "nixbox"]
+	path = nixbox
+	url = https://gitlab.com/angelbox/nix/nixbox.git
+	branch = beta

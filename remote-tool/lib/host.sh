@@ -1,0 +1,260 @@
+#!/usr/bin/env bash
+# remote-tool/lib/host.sh — resolve a build host from the box model.
+#
+# The remote sub-suite needs to know two things: where the host is,
+# and what is synced to it. HydraBox's hosts are boxes — the same
+# box.pkl model every box in the estate uses — and a box carries
+# more than that: a provider, a shape, a key, an address that is
+# only known once the instance is running.
+#
+# So this file is the adapter. It reads a box and writes the small
+# configuration the remote sub-suite consumes:
+#
+#   REMOTE_TARGET      'root@<host>:<path>' — the ssh target and the
+#                      remote directory, in one value
+#   REMOTE_LOCAL_DIR   the project's directory — the local end of the
+#                      mutagen session
+#   REMOTE_SESSION     the session's name
+#
+# It is written into config/default.conf, which the framework sources
+# into its own process. The conf file, not the environment, is the
+# delivery mechanism: the sub-suite's commands run in a process of
+# their own, and the framework sources conf files into the dispatcher
+# that owns them.
+#
+# Two facts make the small form possible:
+#
+#   * The ssh target is the box's config_host (its name), not its IP.
+#     The address lives in the box's ssh_config, which `bf update-ip`
+#     rewrites when the instance gets one. ssh resolves the name
+#     through ~/.ssh/config, so nothing here needs an IP.
+#
+#   * The remote path is derived, not configured: the project is
+#     synced to /root/<project>/ on the host, so the remote follows
+#     the project.
+
+# The remote directory the project is synced to on the build host.
+#
+# The build host is disposable and root-owned, so the project goes
+# under root's home rather than into a system path. The name is the
+# project's directory name, which is what makes two projects sharing
+# one host distinguishable — and why the sync session is named per
+# project for the same reason.
+HYDRABOX_REMOTE_BASE="${HYDRABOX_REMOTE_BASE:-/root}"
+
+# Where the generated host configuration is written.
+#
+# ${g_dir}/config is where the framework looks for a config file
+# (g_config_file_locations), so a file written here is found and
+# sourced by name.
+HYDRABOX_CONFIG_DIR="${HYDRABOX_CONFIG_DIR:-${g_dir:-.}/config}"
+
+# HydraBox_host_project_dir() — the remote path for a project.
+#
+# Usage:
+#   remote_dir="$(HydraBox_host_project_dir "$project_dir")"
+#
+# The basename of the project directory, under HYDRABOX_REMOTE_BASE.
+HydraBox_host_project_dir ()
+{
+    local project_dir="$1"
+    local name="${project_dir##*/}"
+
+    # A trailing slash would make the basename empty. The project
+    # root is the directory, so strip it before taking the name.
+    while [[ "$name" == */ ]]; do
+        name="${name%/}"
+    done
+    [[ -z "$name" ]] && name="project"
+
+    printf '%s/%s' "$HYDRABOX_REMOTE_BASE" "$name"
+}
+
+# HydraBox_host_ssh_target() — the ssh target for a box.
+#
+# Usage:
+#   target="$(HydraBox_host_ssh_target "$box_json")"
+#
+# The config_host is the ssh_config Host pattern; the user comes off
+# the Ssh orthogonal. Both are in the resolved model, so no pkl is
+# needed to read them — the committed .box.json is enough.
+#
+# The target is the ADDRESS, not the box's name. A build host is
+# disposable and is not in the estate's ~/.ssh/config, so ssh has
+# nothing to resolve the name against — it is given the address, the
+# user and the key directly.
+HydraBox_host_ssh_target ()
+{
+    local box_json="$1"
+
+    local host user address
+    host="$(jq -r '.ssh.config_host // empty' "$box_json" 2>/dev/null)"
+    [[ -z "$host" ]] && host="$(jq -r '.box.name // empty' "$box_json" 2>/dev/null)"
+    user="$(jq -r '.ssh.user // empty' "$box_json" 2>/dev/null)"
+
+    # The address, when the box has one. Before the instance is
+    # running there is none, and the name is the best answer — it
+    # resolves through ~/.ssh/config for the boxes that are in it.
+    address="$(jq -r '.box.publicIp // empty' "$box_json" 2>/dev/null)"
+    [[ -z "$address" ]] && address="$(jq -r '.ssh.hostname // empty' "$box_json" 2>/dev/null)"
+
+    [[ -z "$host" ]] && return 1
+    [[ -n "$address" ]] && host="$address"
+
+    # An empty user defers to ~/.ssh/config, which is the right
+    # answer — so the target carries no user prefix at all.
+    if [[ -z "$user" ]]; then
+        printf '%s' "$host"
+    else
+        printf '%s@%s' "$user" "$host"
+    fi
+}
+
+# HydraBox_host_ssh_key() — the private key for a box.
+#
+# Usage:
+#   key="$(HydraBox_host_ssh_key "$box_json")"
+#
+# The key is the box's own, from the Ssh orthogonal. A build host has
+# a key of its own, so that the key it is reached with can be thrown
+# away with it.
+HydraBox_host_ssh_key ()
+{
+    local box_json="$1"
+
+    local key
+    key="$(jq -r '.ssh.keyFile // empty' "$box_json" 2>/dev/null)"
+    [[ -z "$key" ]] && return 1
+
+    # "~" is not expanded by the shell in a path that comes from a
+    # model, so it is expanded here.
+    printf '%s' "${key/#\~/$HOME}"
+}
+
+# HydraBox_host_write_ssh_config() — write the box's ssh_config.
+#
+# Usage:
+#   HydraBox_host_write_ssh_config "$box_json" "$address"
+#
+# Writes <box dir>/box.ssh_config, which is what ssh reads to reach
+# the host: the name, the user, the port, the key, and the address.
+#
+# The address lives here rather than in the box model, for the same
+# reason it does in the estate: the model describes the machine, and
+# the address is a fact about this particular instance of it. It is
+# also what `bf update-ip` rewrites.
+#
+# The name is a pattern with wildcards around it, so that it matches
+# the "prep^" prefixed form the estate reaches a disposable host by.
+HydraBox_host_write_ssh_config ()
+{
+    local box_json="$1" address="$2"
+
+    local host user port key box_dir
+    host="$(jq -r '.box.name // empty' "$box_json" 2>/dev/null)"
+    [[ -z "$host" ]] && return 1
+
+    box_dir="$(dirname "$box_json")"
+    user="$(jq -r '.ssh.user // "root"' "$box_json" 2>/dev/null)"
+    port="$(jq -r '.ssh.port // 22' "$box_json" 2>/dev/null)"
+    key="$(HydraBox_host_ssh_key "$box_json" 2>/dev/null || true)"
+
+    {
+        printf 'Host *%s*\n' "$host"
+        printf '    User %s\n' "$user"
+        printf '    Port %s\n' "$port"
+        [[ -n "$key" ]] && printf '    IdentityFile %s\n' "$key"
+        [[ -n "$address" ]] && printf '    Hostname %s\n' "$address"
+    } > "${box_dir}/box.ssh_config"
+
+    printf '%s' "${box_dir}/box.ssh_config"
+    return 0
+}
+
+# HydraBox_host_write_config() — write the remote configuration for a
+# box and a project.
+#
+# Usage:
+#   HydraBox_host_write_config "$box_json" "$project_dir" [address]
+#
+# The address is the instance's, when it is known. A build host that
+# has not been rented yet has none, and the box's name is used — which
+# resolves through ~/.ssh/config for the boxes that are in it.
+#
+# Writes ${HYDRABOX_CONFIG_DIR}/default.conf.
+#
+# The name matters. The framework reads configuration in layers, and
+# the layer that fits a generated file is the Config layer: it looks
+# for "${CONFIG:-default}.conf" in ${g_dir}/config and sources it
+# after the hand-written conf, so a generated file overrides the
+# hand-written defaults rather than competing with them.
+#
+# A build host is disposable and there is only ever one, so the
+# configuration is three values rather than a list of hosts: where
+# the host is, what is synced to it, and what the session is called.
+HydraBox_host_write_config ()
+{
+    local box_json="$1" project_dir="$2" address="${3:-}"
+
+    local host ssh_target remote project_name ssh_key
+    host="$(jq -r '.box.name // empty' "$box_json" 2>/dev/null)"
+    [[ -z "$host" ]] && return 1
+
+    ssh_target="$(HydraBox_host_ssh_target "$box_json")" || return 1
+    ssh_key="$(HydraBox_host_ssh_key "$box_json" 2>/dev/null || true)"
+    remote="$(HydraBox_host_project_dir "$project_dir")"
+
+    # The address, when it is known, replaces the name in the target.
+    if [[ -n "$address" ]]; then
+        local user
+        user="$(jq -r '.ssh.user // empty' "$box_json" 2>/dev/null)"
+        if [[ -z "$user" ]]; then
+            ssh_target="$address"
+        else
+            ssh_target="${user}@${address}"
+        fi
+    fi
+    project_name="${project_dir##*/}"
+    while [[ "$project_name" == */ ]]; do
+        project_name="${project_name%/}"
+    done
+    [[ -z "$project_name" ]] && project_name="project"
+
+    mkdir -p "$HYDRABOX_CONFIG_DIR" || return 1
+
+    local conf="${HYDRABOX_CONFIG_DIR}/default.conf"
+    cat > "$conf" <<EOF
+# default.conf — generated by HydraBox from the box model.
+#
+# The remote configuration, translated from the box model. It is
+# regenerated by 'bb host-select', not edited.
+#
+# The host:      ${host}
+# The project:   ${project_dir}
+# The ssh:       ${ssh_target}
+# The remote:    ${remote}
+
+# Where the host is and what is synced to it, as one value.
+REMOTE_TARGET='${ssh_target}:${remote}'
+
+# The private key the host is reached with. A build host has a key of
+# its own, and ssh is given it directly: the host is disposable and
+# is not in the estate's ~/.ssh/config, so there is nothing to
+# resolve its name against.
+REMOTE_KEY='${ssh_key}'
+
+# The local end of the session: the project's directory. This is the
+# payload — it is not the tool's own directory.
+REMOTE_LOCAL_DIR='${project_dir}'
+
+# The session's name. It carries the project and the host, so two
+# projects sharing a host do not collide.
+#
+# The dots become dashes: mutagen rejects a session name with a dot
+# in it, and a build host's name is "amd64.large.hetzner".
+REMOTE_SESSION='HydraBox-${project_name}-${host//./-}'
+EOF
+
+    printf '%s' "$conf"
+    return 0
+}

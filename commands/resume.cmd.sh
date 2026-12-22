@@ -1,0 +1,105 @@
+#!/usr/bin/env bash
+# `hb resume` — a build host again, from its snapshot.
+#
+# A parked host is a snapshot and no server: the server was
+# terminated, because a stopped server is still billed. So resuming
+# means making a new server from the snapshot — the same disk, with
+# the nix store that was in it, at a **new address**.
+#
+# The address matters: the remote configuration is rewritten with it,
+# so that the session and the ssh reach the new host.
+#
+# Usage:
+#   hb resume                 ; resume the default host
+#   hb resume <name>          ; resume this box
+#   hb resume --confirm       ; do it for real
+
+me "$BASH_SOURCE" #tradition
+
+s_description="resume a parked build host — a new server from its snapshot"
+s_usage=\
+"
+$breadcrumbs              ; resume the default host
+$breadcrumbs <name>       ; resume this box
+$breadcrumbs --confirm    ; do it for real
+"
+
+$METADATAONLY && return
+
+if ! command -v jq &>/dev/null; then
+    echo "error: jq not found on PATH" >&2
+    exit 1
+fi
+
+# shellcheck source=../remote-tool/lib/host.sh
+source "${HYDRABOX_LIB:-${g_dir}/remote-tool/lib}/host.sh"
+
+boxes_dir="${HYDRABOX_BOXES:-${g_dir}/boxes}"
+boxes_dir="${boxes_dir/#\~/$HOME}"
+
+default_host="${HB_HOST:-amd64.large.hetzner}"
+
+want=""
+while [[ $# -gt 0 ]]; do
+    case "$1" in
+        --confirm|-Y) ;;
+        --dry-run|-N) ;;
+        --help|-H|-?) ;;
+        -*) ;;
+        *) want="$1" ;;
+    esac
+    shift
+done
+
+host="${want:-$default_host}"
+box_dir="${boxes_dir}/${host}"
+
+if [[ ! -d "$box_dir" ]]; then
+    echo "error: no such box: $host" >&2
+    echo "  the boxes are in $boxes_dir" >&2
+    exit 1
+fi
+
+cd "$box_dir" || exit 1
+provider="$(jq -r '.box.provider // empty' "${box_dir}/.box.json")"
+
+echo
+echo "resume:  making a server from the snapshot"
+
+reify_args=(--reify)
+$CONFIRM && reify_args+=(--confirm)
+$DRYRUN && reify_args+=(--dry-run)
+
+hb bashaform "$provider" snapshot "${reify_args[@]}" || {
+    echo "error: could not resume the host" >&2
+    exit 1
+}
+
+# The address is asked for again, because the new server is at a new
+# one, and the remote configuration is rewritten with it.
+echo
+echo "address: waiting for the instance to get one"
+address=""
+for _ in 1 2 3 4 5 6 7 8 9 10 11 12; do
+    address="$(cd "$box_dir" && hb bashaform action --ip 2>/dev/null | tail -1)"
+    [[ "$address" == "NOTFOUND" || "$address" == "None" ]] && address=""
+    [[ "$address" == hcloud:* || "$address" == Error:* ]] && address=""
+    [[ -n "$address" ]] && break
+    sleep 5
+done
+
+if [[ -z "$address" ]]; then
+    echo "address: not yet — the build will wait for the host to answer" >&2
+    exit 1
+fi
+
+echo "address: $address"
+
+# The box's ssh_config and the remote configuration are both
+# rewritten, so that ssh reaches the new server where it is.
+buildbox_host_write_ssh_config "${box_dir}/.box.json" "$address" >/dev/null
+buildbox_host_write_config "${box_dir}/.box.json" "${HB_PROJECT:-$PWD}" "$address" >/dev/null
+
+echo
+echo "resumed: the host is back, at $address, with the store it had."
+exit 0
