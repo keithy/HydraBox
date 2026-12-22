@@ -109,16 +109,31 @@ services.hydra-builder.enable = true;
    Hydra module enabled. It is pushed out over ssh and the host is
    rebuilt — `nixos rebuild`, which nixbox proxies to the host
    through the `+nixos` route. That route exists by then, because
-   the host is NixOS and carries the nixos-cmd pack.
+   the host is NixOS.
 
 4. **The build.** The project's derivations go to Hydra, Hydra
    builds them, and the artefacts come home over the session — the
    same mutagen session, carrying the source out and the results
    back.
 
-5. **The park.** The session is terminated, then the host is
-   snapshotted and stopped. Both say what the host is still costing,
-   because a snapshot costs money to keep.
+5. **The park.** The session is terminated, the host is snapshotted,
+   and the server is terminated.
+
+## What is built
+
+| | |
+| --- | --- |
+| `hb` | the dispatcher |
+| `hb rent` | rent the host |
+| `hb convert` | infect, push the configuration, rebuild |
+| `hb build` | the whole lifecycle, ending in a park |
+| `hb park` | snapshot and terminate |
+| `hb resume` | a new server from the snapshot |
+| `hb release` | park by default; `--destroy` deletes |
+| `hb host-select` | choose the host, write the configuration |
+| `hb remote ...` | the remote machinery, from buildbox |
+| `nixos/configuration.nix` | the host's Hydra configuration |
+| `remote-tool/lib/hydra.sh` | the account, the trigger, the status |
 
 ## The submodules
 
@@ -130,6 +145,22 @@ services.hydra-builder.enable = true;
 Both are the estate's own, on gitlab, and both are pinned. Neither
 is copied.
 
+## What is left
+
+- **The build has never been run.** Nothing here has been tested
+  against a host. The conversion in particular is a long, destructive
+  path that has never been walked.
+- **The jobset.** Hydra needs a project and a jobset, and the jobset
+  is the project's own — a `release.nix` or, in the modern Hydra, a
+  declarative project whose specification comes from the project's
+  flake. Nothing yet creates one.
+- **The account.** `hydra-create-user` makes the account that owns
+  the projects, but the account needs a role, and which role depends
+  on whether the host builds as well as evaluates.
+- **The artefacts.** The store is on the host, and the host is
+  destroyed after the build. Whatever is wanted out of it has to be
+  fetched out — a `nix copy`, or the session carrying it.
+
 ## The open questions
 
 - **How does the project's configuration reach the host?** The
@@ -140,8 +171,7 @@ is copied.
   parked?** Hydra's queue survives in postgres, but the evaluator
   stops. The job is picked up again when the host resumes.
 - **How much does a snapshot cost, and when should one be pruned?**
-  The buildbox park path passes `--prune 1`, keeping one snapshot and
-  dropping the rest.
-- **Which postgres does Hydra talk to?** `services.hydra.dbUrl` wants
-  a postgres URL. On one host that is `services.postgresql` locally.
+  The park path prunes to one, keeping the newest and dropping the
+  rest.
+
 
