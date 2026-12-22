@@ -72,8 +72,8 @@ address, and the tool rewrites the remote configuration with it.
 
 ## The lifecycle
 
-```
-hb build      rent → wait → convert → build → park → report
+```bash frame="terminal"
+$ hb build      rent → wait → convert → build → park → report
 ```
 
 Six steps, and one command.
@@ -120,7 +120,7 @@ provider's image happened to leave behind.
 
 HydraBox does not. The disk is written from a declaration:
 
-```nix
+```nix title="nixos/disko.nix"
 disko.devices.disk.disk1 = {
   device = lib.mkDefault "/dev/sda";
   type = "disk";
@@ -166,7 +166,7 @@ described, and the declaration is a file you can read.
 The Hydra services are not scripted into the host. They are declared
 in the host's NixOS configuration:
 
-```nix
+```nix title="nixos/configuration.nix"
 services.hydra.enable = true;
 services.hydra.ws.enable = true;
 services.hydra-builder.enable = true;
@@ -196,8 +196,8 @@ jobsets, a jobset has builds, and the evaluator builds them.
 The modern Hydra reads the jobset straight from a **flake**. The
 evaluator runs:
 
-```
-nix-eval-jobs --flake <ref> \
+```bash frame="terminal"
+$ nix-eval-jobs --flake <ref> \
     --select "flake: flake.outputs.hydraJobs or flake.outputs.checks or (throw ...)"
 ```
 
@@ -208,7 +208,7 @@ This matters, because it means **the project adds nothing**. There is
 no `release.nix` to write, and no CI configuration file. Your flake
 already says what it builds:
 
-```nix
+```nix title="flake.nix"
 {
   checks.x86_64-linux.default = pkgs.stdenv.mkDerivation { ... };
 }
@@ -250,16 +250,16 @@ copy in step.
 
 ## The commands
 
-```
-hb build      rent → convert → build through Hydra → park
-hb convert    make the host a Hydra host — NixOS, with Hydra on it
-hb park       snapshot the host and terminate the server
-hb resume     a new server from the snapshot
-hb release    park by default; --destroy deletes it instead
-hb rent       just create the host
-hb host-select  choose the host, and write the configuration
-hb remote ... the remote machinery
-hb setup      install hb itself
+```bash frame="terminal"
+$ hb build        rent → convert → build through Hydra → park
+$ hb convert      make the host a Hydra host, NixOS with Hydra on it
+$ hb park         snapshot the host and terminate the server
+$ hb resume       a new server from the snapshot
+$ hb release      park by default; --destroy deletes it instead
+$ hb rent         just create the host
+$ hb host-select  choose the host, and write the configuration
+$ hb remote ...   the remote machinery
+$ hb setup        install hb itself
 ```
 
 ## What has been tested
