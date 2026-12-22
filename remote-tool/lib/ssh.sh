@@ -60,9 +60,9 @@ remote_ssh_options ()
     return 0
 }
 
-# remote_known_hosts() — the file HydraBox keeps its host keys in.
+# remote_known_hosts() — the file hydrabox keeps its host keys in.
 #
-# HydraBox has its own, and does not use the user's. A build host's
+# hydrabox has its own, and does not use the user's. A build host's
 # key says nothing — the host is deleted and recreated, and the
 # provider reuses the address — so recording it in the user's
 # permanent known_hosts only leaves a stale entry behind that makes
@@ -82,7 +82,7 @@ remote_known_hosts ()
 # Usage:
 #   remote_run_within 300 mutagen sync flush "$session"
 #
-# macOS has no timeout command of its own, and HydraBox is a tool
+# macOS has no timeout command of its own, and hydrabox is a tool
 # people install, so it cannot assume the GNU coreutils are there.
 # The wait is done here instead: the command runs in the background,
 # and is killed if it is still going when the time is up.

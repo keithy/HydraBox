@@ -2,7 +2,7 @@
 # remote-tool/lib/mechanism.sh — how does this project build itself?
 #
 # A project that has a justfile or a Makefile knows how to build
-# itself. HydraBox's type configs declare a build task too — "go
+# itself. hydrabox's type configs declare a build task too — "go
 # build ./..." for a Go project — but that is a guess about the
 # project's shape, and the project's own mechanism is not a guess.
 #

@@ -66,14 +66,35 @@ provider="$(jq -r '.box.provider // empty' "${box_dir}/.box.json")"
 echo
 echo "resume:  making a server from the snapshot"
 
+# The launch, with a retry.
+#
+# There is often no capacity for the shape that was just parked — the
+# one that was there is gone, and the pool is shared. So the launch is
+# tried again, with a wait between the attempts, exactly as the rent
+# does.
 reify_args=(--reify)
 $CONFIRM && reify_args+=(--confirm)
 $DRYRUN && reify_args+=(--dry-run)
 
-"$g_path" bashaform "$provider" snapshot "${reify_args[@]}" || {
+attempts="${HYDRABOX_LAUNCH_ATTEMPTS:-5}"
+resumed=false
+
+for attempt in $(seq 1 "$attempts"); do
+    [[ $attempt -gt 1 ]] && echo "retrying the launch (attempt $attempt of $attempts)" >&2
+
+    if "$g_path" bashaform "$provider" snapshot "${reify_args[@]}"; then
+        resumed=true
+        break
+    fi
+
+    [[ $attempt -lt $attempts ]] && sleep $(( attempt * 5 ))
+done
+
+if [[ $resumed != true ]]; then
     echo "error: could not resume the host" >&2
+    echo "  the snapshot is still there: 'hb resume' will try again" >&2
     exit 1
-}
+fi
 
 # The address is asked for again, because the new server is at a new
 # one, and the remote configuration is rewritten with it.

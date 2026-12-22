@@ -21,7 +21,7 @@
 # applied automatically, because a build host cannot be reached
 # otherwise.
 #
-# The file it works on is buildbox's own, not the user's: a build
+# The file it works on is hydrabox's own, not the user's: a build
 # host's key says nothing, and recording it in the user's permanent
 # known_hosts only leaves a stale entry behind that makes the next
 # build fail. The user's file is left exactly as it was.

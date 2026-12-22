@@ -34,7 +34,7 @@ from the box model into `config/default.conf`:
 ```bash
 REMOTE_TARGET='root@amd64.large.hetzner:/root/talos'   # host and remote path
 REMOTE_LOCAL_DIR='/home/you/code/talos'                  # the project's directory
-REMOTE_SESSION='buildbox-talos-amd64.large.hetzner'     # the session's name
+REMOTE_SESSION='hydrabox-talos-amd64.large.hetzner'     # the session's name
 ```
 
 The target is the box's *name*, not its address. The address lives in
