@@ -2,9 +2,6 @@
 
 *A remote CI/CD framework that keeps its cache.*
 
-Build servers are rented, used, and thrown away. Every build starts
-cold.
-
 HydraBox rents a disposable cloud host, converts it to NixOS, runs
 [Hydra](https://nixos.org/hydra/) on it, builds your project's
 derivations, and then **parks** the host — snapshotted, with the
@@ -12,6 +9,41 @@ server terminated.
 
 This article is the introduction: what it does, why it is shaped this
 way, and what happens when you point it at a project.
+
+---
+
+## What Hydra is
+
+[Hydra](https://nixos.org/hydra/) is a continuous integration system.
+It checks out your source, builds it, runs the tests, and gives you a
+page saying whether it worked.
+
+Most continuous integration systems leave you to sort out the machine
+the build runs on. You install the compiler, you install the
+libraries, you hope every machine in the farm has the same versions
+of everything. If two machines disagree, the build passes on one and
+fails on the other, and you have no way of telling which is wrong.
+
+Hydra does not leave you to do that. A Hydra build is a Nix
+derivation, and a derivation carries its own dependencies with it. The
+build environment is produced by the description of the build, so it
+is the same on every machine and the same every time.
+
+Hydra also carries the package's own metadata through the build. Each
+job keeps its description, its licence, its homepage, its maintainers
+and its timeout, so the build page says what it built rather than just
+that something built.
+
+Hydra is what the Nix project uses to build nixpkgs, NixOS and
+everything else. It is at [hydra.nixos.org](https://hydra.nixos.org/),
+and it is worth an hour of your time.
+
+## What HydraBox adds
+
+Hydra is a server. It wants a machine that stays up, with a nix store
+on it that keeps growing.
+
+HydraBox rents that machine for you, and throws it away properly.
 
 ---
 
