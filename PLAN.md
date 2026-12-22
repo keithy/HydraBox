@@ -161,6 +161,42 @@ is copied.
   destroyed after the build. Whatever is wanted out of it has to be
   fetched out — a `nix copy`, or the session carrying it.
 
+## The next conversion: nixos-anywhere and disko
+
+The conversion now uses `nixos-infect`, which is what the estate's
+nixbox wraps. It works — it was run against a real host and the box
+came up as NixOS — but it is the older way, and it has two
+deficiencies.
+
+**It reuses the host's partition layout.** `nixos-infect` writes
+NixOS over the existing root filesystem and keeps whatever partition
+scheme the provider image happened to use. The result is a host that
+was made by a script rather than declared.
+
+**`nixos-anywhere` with `disko` is the better way.** The disk layout
+is *declared* — a `disko.nix` that says what partitions there are,
+how big, and what is on them — and `nixos-anywhere` installs NixOS
+onto that layout over ssh. The result is a host whose disk is
+described, and it is the same description the estate's other NixOS
+boxes have.
+
+The cost is that the box needs a `disko.nix` and a `configuration.nix`
+that fits it, and the conversion has to wait for the disk to be
+formatted rather than reusing what is there.
+
+Both are in nixpkgs: `nixos-anywhere` 1.14.0 and `disko` 1.13.0.
+
+So the next step of the conversion is:
+
+1. A `disko.nix` for the box's disk — the root filesystem, and the
+   swap the conversion wants.
+2. Running `nixos-anywhere` over ssh, instead of the upstream infect
+   script.
+3. The same `configuration.nix` — HydraBox's — on top of it.
+
+That also fixes the import problem properly: `nixos-anywhere` takes
+the configuration as a flake, so the module tree comes with it.
+
 ## The open questions
 
 - **How does the project's configuration reach the host?** The
