@@ -123,6 +123,11 @@ ssh-keygen -t ed25519 -f ~/.ssh/hydrabox-key.pem -N "" -C hydrabox-key
 hcloud ssh-key create --name hydrabox-key --public-key "$(cat ~/.ssh/hydrabox-key.pem.pub)"
 ```
 
+## The article
+
+**[ARTICLE.md](ARTICLE.md)** — the introduction: what it does, why it
+is shaped this way, and what happens when you point it at a project.
+
 ## References
 
 [REFERENCES.md](REFERENCES.md) — the things worth reading.
