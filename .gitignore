@@ -1,3 +1,18 @@
+# The plans.
+#
+# PLAN*.md is the working design: what is being thought about, what
+# the options are, and what is left to decide. It is written for the
+# author and for whoever picks the work up, and it changes as the
+# thinking changes.
+#
+# A plan is not the design of record. The code is. So the plans are
+# kept out of the repository, and the articles and the references are
+# what the repository publishes.
+#
+# They were tracked once and are not any more. They are untracked, not
+# deleted — they are on disk, and they are working notes.
+PLAN*.md
+
 # Build outputs
 _out/
 _build.log
