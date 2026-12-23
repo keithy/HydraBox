@@ -46,15 +46,60 @@ backend ports to an allow-list of addresses and drops everything else. This
 is the pattern for a backend that must not be reached except through the
 edge.
 
-**The Cloudflare precedent.** `public-CLOUDFLARE-angelic.cloud.nix` already
-exists as a registration, and `angelic.cloud` is served with a Let's Encrypt
-certificate issued directly. So Cloudflare is doing **DNS only** for the
-estate today — the `server: openresty` header and the absence of any
-`cf-ray` header confirm the traffic does not go through Cloudflare.
+**The Cloudflare precedent, and the credential, are already here.**
 
-**What is missing is a Cloudflare API token.** `angelbox.sops.json` has
-credentials for ARM, AWS, Hetzner, OCI and OpenRouter, but nothing for
-Cloudflare. Any plan that touches Cloudflare's API needs one.
+`angelic.cloud` is a Cloudflare zone:
+
+```
+ZONE  angelic.cloud   id=ad8dfb6b903320bc585dd163685f5527   status=active
+```
+
+and the zone's records are all **CNAMEs to `serve.homeunix.com`**, which is
+the estate's extranet box — `188.31.67.112`:
+
+```
+CNAME  angelic.cloud       -> serve.homeunix.com   proxied=false
+CNAME  *.angelic.cloud     -> serve.homeunix.com   proxied=false
+CNAME  www.angelic.cloud   -> serve.homeunix.com   proxied=false
+```
+
+**Every one of them is `proxied=false`.** So Cloudflare is doing DNS only
+for the estate today, and the traffic goes straight to the box, which
+terminates TLS with a Let's Encrypt certificate. That matches the
+`server: openresty` header and the absence of any `cf-ray` header.
+
+The zone also carries Cloudflare's email routing — three MX records, an SPF
+record and a DKIM key — so **the zone is a mail zone as well as a web one**,
+and the tool must not disturb it.
+
+**The credential exists and works.**
+
+```
+CLOUDFLARE__ACCOUNT_ID
+CLOUDFLARE__API_KEY
+```
+
+Both are in the estate's secrets file, `~/realm/home.lab/secrets/angelbox.sops.json`,
+which mise loads through `[env] _.file`. The token reads the zone, its
+records and its settings. So no new credential has to be created — the plan
+below is buildable now.
+
+The zone's settings, which a proxied record would inherit:
+
+| | |
+|---|---|
+| `ssl` | `full` |
+| `always_use_https` | `off` |
+| `min_tls_version` | `1.0` |
+| `ipv6` | `on` |
+
+`ssl = full` encrypts to the origin but does **not** validate its
+certificate — which is what a proxied record pointing at a box with a
+Let's Encrypt certificate wants. `min_tls_version = 1.0` is old, and would
+be worth raising.
+
+**A record can be added without disturbing the zone.** The zone's records
+are separate objects, so a new `hydra` record is an addition, not an edit.
 
 ## The options
 
@@ -177,8 +222,10 @@ interface for?"**
 
 - If it is for **you**, on your own machines, then Option D (NetBird) is the
   smallest, safest answer. The interface never reaches the public internet,
-  the estate already runs the overlay, and there is nothing to build. There
-  is no Cloudflare credential to create, and no public name to publish.
+  and there is no public name to publish. **But the estate does not run
+  NetBird today** — it appears only in two box definitions, and there is no
+  registration for it — so this is not "nothing to build", it is "build the
+  overlay first".
 - If it needs a **public URL** — for CI badges, commit statuses, or a link
   in an email — then it is A, B or C, and the public-disclosure question has
   to be answered first, because Hydra's interface shows build logs and
@@ -201,13 +248,25 @@ It lives in the HydraBox repository, alongside the tool that uses it:
 ~/code/HydraBox/cloudflare-tool/
 ├── cloudflare-tool.conf
 ├── commands/
-│   ├── dns-list.cmd.sh
-│   ├── dns-set.cmd.sh
-│   └── origin-set.cmd.sh
+│   ├── dns-list.cmd.sh       the records, and which are ours
+│   ├── dns-set.cmd.sh        set one record — the only writer
+│   └── origin-set.cmd.sh     point a name at an origin address
 ├── lib/
 │   └── cloudflare.py        the API client
 └── specs/                   the test suite
 ```
+
+The API is small and well documented, so the client is small too. What it
+needs:
+
+| | |
+|---|---|
+| `GET /zones?account.id=…` | find the zone by name |
+| `GET /zones/{id}/dns_records` | list the records |
+| `POST`/`PUT`/`PATCH /zones/{id}/dns_records` | change one |
+| `GET /zones/{id}/settings` | read the zone's settings |
+
+Every call carries `Authorization: Bearer $CLOUDFLARE__API_KEY`.
 
 The estate's own tools live in `~/angelbox/` and are reached through the
 `angel` dispatcher — one file in `~/angelbox/commands/` wires them in:
@@ -216,9 +275,18 @@ The estate's own tools live in `~/angelbox/` and are reached through the
 g_subTool "${my_dir}/../cloudflare-tool" cloudflare
 ```
 
-The credential goes in `angelbox.sops.json` as `CLOUDFLARE_API_TOKEN`, and
-it is **write-scoped** — a token that can only change DNS, not read the
-zone's other settings.
+The credential is already in the estate's secrets file, so the tool needs no
+new secret. It reads `CLOUDFLARE__API_KEY` and `CLOUDFLARE__ACCOUNT_ID`
+from the environment, which mise sets from
+`~/realm/home.lab/secrets/angelbox.sops.json`.
+
+The token's scope should still be checked — DNS read and write on the
+`angelic.cloud` zone — and narrowed if it is broader than that.
+
+**The zone is a mail zone as well.** Three MX records, an SPF record and a
+DKIM key live in it. A tool that rewrites records wholesale would break
+mail. It must only ever touch the records it owns, and it must be able to
+say which those are.
 
 **A tool in HydraBox is not yet an estate tool.** It can be a standalone
 script at first, and be lifted into `~/angelbox/cloudflare-tool/` later
@@ -232,8 +300,10 @@ Whatever the option, this is the order:
 2. **Decide the disclosure question.** Hydra's interface has no
    authentication by default. If it is public, that needs answering before
    anything is published.
-3. **Create the Cloudflare credential**, and put it in sops. Without it, no
-   DNS record can be managed by tool, and every option is manual.
+3. **Decide the name.** `hydra.angelic.cloud` is available in the zone, and
+   the wildcard `*.angelic.cloud` already points at the estate's box — so a
+   name under it is free, and a separate `hydra` record is an addition
+   rather than an edit.
 4. **Build the tool**, if the answer is A, B or C. The `dns-set` command is
    the one everything else needs.
 5. **Make the box's address discoverable to the tool.** The address changes
@@ -252,9 +322,26 @@ Whatever the option, this is the order:
 2. **Is the Hydra interface to be authenticated**, and if so by what? The
    module has `services.hydra` options for it; a reverse proxy can also
    put HTTP auth in front of it.
-3. **NetBird or Tailscale**, if the answer is an overlay. The estate has
-   NetBird already.
-4. **Which Cloudflare plan**, if it matters — a free plan can proxy DNS
-   and HTTPS to an origin, but the **Proxy Read Timeout of 125 seconds**
-   cannot be raised without Enterprise, and the origin's address is visible
-   in the DNS history.
+3. **NetBird or Tailscale**, if the answer is an overlay. Neither is stood
+   up in the estate; NetBird is the one two box definitions mention.
+4. **The free plan's limits**, if Cloudflare proxies directly — the **125
+   second** Proxy Read Timeout cannot be raised without Enterprise, and the
+   origin's address is visible in the DNS history.
+5. **Whether to raise `min_tls_version`.** The zone is at `1.0`, which
+   accepts TLS 1.0 and 1.1. Nothing today needs it, but it is a free
+   improvement to a zone that also carries mail.
+
+## What is settled
+
+- **The credential exists** — `CLOUDFLARE__API_KEY` and
+  `CLOUDFLARE__ACCOUNT_ID` are in the estate's secrets file, and the token
+  reads the zone.
+- **The zone is `angelic.cloud`**, active, and every record in it is
+  `proxied=false` today.
+- **The name is free** — `hydra.angelic.cloud` is available, and the
+  wildcard already points at the estate's box.
+- **The tool's home** is this repository, and it can be lifted into the
+  estate later.
+- **The reify is fast** — about 30 seconds from command to a working
+  host, so re-pointing a record at a new origin is cheap enough to do
+  every time.
