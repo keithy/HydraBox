@@ -37,6 +37,7 @@
     "arch": "amd64",
     "provider": "hetzner",
     "nixosChannel": "26.11",
-    "nixosConfig": "nixos"
+    "nixosConfig": "nixos",
+    "nixosOutput": "hydra"
   }
 }

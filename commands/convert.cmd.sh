@@ -108,9 +108,14 @@ if [[ ! -f "${flake_dir}/flake.nix" ]]; then
     exit 1
 fi
 
+# Which host in the flake this box is. The flake may declare more
+# than one, and the box says which one it is.
+output="$(jq -r '.meta.nixosOutput // empty' "${box_dir}/.box.json" 2>/dev/null)"
+[[ -z "$output" ]] && output="hydra"
+
 echo "host:    $host"
 echo "address: $address"
-echo "flake:   ${flake_dir}#hydra"
+echo "flake:   ${flake_dir}#${output}"
 
 if ! $CONFIRM; then
     echo
@@ -297,7 +302,7 @@ install_log="/root/hydrabox-install.log"
 
 "$g_path" remote exec -- "
     nix run github:nix-community/nixos-anywhere -- \
-        --flake ${remote_flake}#hydra \
+        --flake ${remote_flake}#${output} \
         --target-host root@127.0.0.1 \
         --phases disko,install \
         --generate-hardware-config nixos-generate-config ./hardware-configuration.nix \

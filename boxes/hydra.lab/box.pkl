@@ -77,4 +77,12 @@ meta = new Dynamic {
     // The conversion reads it from here rather than assuming a path,
     // so a second box brings its own configuration with it.
     nixosConfig = "nixos"
+
+    // Which host in that flake is this box.
+    //
+    // The flake may declare more than one — a host and its
+    // variations — and this says which one this box is. It is the
+    // output the conversion installs: nixos-anywhere is given the
+    // flake and this name, and installs that configuration.
+    nixosOutput = "hydra"
 }
