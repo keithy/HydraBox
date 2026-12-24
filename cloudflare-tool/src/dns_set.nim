@@ -4,31 +4,41 @@
 ## and updated if it is. Only the record named is touched: the zone
 ## carries three MX records, an SPF record and a DKIM key, and they
 ## are the estate's.
+##
+## The options come from the environment, marshalled there by the
+## shim. There is no parsing here: the shim has already decided what
+## the options are.
 
-import std/os
 import ./api
 import ./cmdopts
 
 proc main*() =
-  let opts = parseOptions(commandLineParams())
+  let zoneName = envOr("CLOUDFLARE_ZONE", "")
+  let name = envOr("CLOUDFLARE_NAME", "")
+  let content = envOr("CLOUDFLARE_CONTENT", "")
+  let recordType = envOr("CLOUDFLARE_TYPE", "A")
+  let proxied = isTrue("CLOUDFLARE_PROXIED")
+  let confirm = isTrue("CONFIRM")
 
-  if opts.name.len == 0:
+  if zoneName.len == 0:
+    raise newException(CloudflareError, "--zone is required")
+  if name.len == 0:
     raise newException(CloudflareError, "--name is required")
-  if opts.content.len == 0:
+  if content.len == 0:
     raise newException(CloudflareError, "--content is required")
-  if not opts.confirm:
+  if not confirm:
     # The framework is dry-run unless --confirm is given, and the
     # shim passes it on. Without it nothing is written.
     raise newException(CloudflareError,
       "this would write to the zone — pass --confirm to do it")
 
   let c = credentialsFromEnv()
-  let zone = zones(c, "angelic.cloud")
+  let zone = zones(c, zoneName)
   let record = setDnsRecord(c, zone.id, RecordSpec(
-    name: opts.name,
-    recordType: opts.recordType,
-    content: opts.content,
-    proxied: opts.proxied,
+    name: name,
+    recordType: recordType,
+    content: content,
+    proxied: proxied,
     ttl: 1
   ))
 

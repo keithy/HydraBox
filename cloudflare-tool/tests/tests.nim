@@ -38,31 +38,34 @@ suite "the record":
     check not r.proxied
 
 suite "the marshalled options":
-  test "the options come from the environment":
+  test "a value is read from the environment":
     # The shim marshals the options into the environment, and the
-    # binary reads them from there. So a variable in the environment
-    # is the option.
+    # binary reads them by name. So a variable in the environment is
+    # the option.
     putEnv("CLOUDFLARE_VHOST", "hydra.angelic.cloud")
-    putEnv("CLOUDFLARE_ORIGIN", "1.2.3.4")
-    defer: delEnv("CLOUDFLARE_VHOST"); delEnv("CLOUDFLARE_ORIGIN")
+    defer: delEnv("CLOUDFLARE_VHOST")
 
-    var opts = parseOptions(@[])
-    check opts.vhost == "hydra.angelic.cloud"
-    check opts.origin == "1.2.3.4"
+    check envOr("CLOUDFLARE_VHOST", "") == "hydra.angelic.cloud"
 
-  test "a boolean option is read from the environment":
+  test "a value that is not there falls back":
+    delEnv("CLOUDFLARE_VHOST")
+    check envOr("CLOUDFLARE_VHOST", "the fallback") == "the fallback"
+
+  test "a boolean is read from the environment":
     putEnv("CLOUDFLARE_PROXIED", "true")
     defer: delEnv("CLOUDFLARE_PROXIED")
 
-    var opts = parseOptions(@[])
-    check opts.proxied
+    check isTrue("CLOUDFLARE_PROXIED")
 
-  test "the arguments override the environment":
-    putEnv("CLOUDFLARE_VHOST", "from.the.environment")
-    defer: delEnv("CLOUDFLARE_VHOST")
+  test "a boolean that is not set is false":
+    delEnv("CLOUDFLARE_PROXIED")
+    check not isTrue("CLOUDFLARE_PROXIED")
 
-    var opts = parseOptions(@["--vhost=from.the.arguments"])
-    check opts.vhost == "from.the.arguments"
+  test "a boolean is true whatever it is written as":
+    for value in ["true", "TRUE", "1", "yes"]:
+      putEnv("CLOUDFLARE_PROXIED", value)
+      check isTrue("CLOUDFLARE_PROXIED")
+    defer: delEnv("CLOUDFLARE_PROXIED")
 
   test "the framework's own flags are read from the environment":
     # CONFIRM is the framework's own variable, and it is exported, so
@@ -70,25 +73,7 @@ suite "the marshalled options":
     putEnv("CONFIRM", "true")
     defer: delEnv("CONFIRM")
 
-    var opts = parseOptions(@[])
-    check opts.confirm
-
-suite "the confirmation":
-  test "a write without confirmation is refused":
-    # The framework is dry-run unless --confirm is given, and the
-    # binary refuses to write without it. So the guard is at the
-    # binary, not only at the wrapper.
-    var opts = parseOptions(@["dns-set", "--name=x", "--content=1.2.3.4"])
-    check not opts.confirm
-
-  test "the confirmation is seen":
-    var opts = parseOptions(@["dns-set", "--name=x", "--content=1.2.3.4", "--confirm"])
-    check opts.confirm
-
-  test "an option with a value keeps it":
-    var opts = parseOptions(@["reverse-proxy", "--vhost=hydra.angelic.cloud", "--origin=1.2.3.4"])
-    check opts.vhost == "hydra.angelic.cloud"
-    check opts.origin == "1.2.3.4"
+    check isTrue("CONFIRM")
 
 suite "the records in a zone":
   let zoneRecords = @[

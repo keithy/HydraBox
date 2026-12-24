@@ -6,24 +6,31 @@
 ## The record is state, not configuration: the origin's address
 ## changes every time the box is reified, so the record has to be
 ## rewritten every time. That is why `hb resume` calls this.
+##
+## The options come from the environment, marshalled there by the
+## shim. There is no parsing here: the shim has already decided what
+## the options are.
 
-import std/[os, options]
+import std/options
 import ./api
-import ./dns
 import ./cmdopts
+import ./dns
 import ./proxy
 
 proc main*() =
-  let opts = parseOptions(commandLineParams())
+  let vhostName = envOr("CLOUDFLARE_VHOST", "")
+  let origin = envOr("CLOUDFLARE_ORIGIN", "")
+  let off = isTrue("CLOUDFLARE_OFF")
+  let confirm = isTrue("CONFIRM")
 
-  if opts.vhost.len == 0:
+  if vhostName.len == 0:
     raise newException(CloudflareError, "--vhost is required")
 
-  let v = vhost(opts.vhost)
+  let v = vhost(vhostName)
   let c = credentialsFromEnv()
 
-  if opts.off:
-    if not opts.confirm:
+  if off:
+    if not confirm:
       raise newException(CloudflareError,
         "this would remove the record — pass --confirm to do it")
     let removed = remove(c, v)
@@ -33,14 +40,14 @@ proc main*() =
     echo "off:  removed " & removed.get.recordType & " " & removed.get.name
     return
 
-  if opts.origin.len == 0:
+  if origin.len == 0:
     raise newException(CloudflareError, "--origin is required")
 
-  if not opts.confirm:
+  if not confirm:
     raise newException(CloudflareError,
       "this would write to the zone — pass --confirm to do it")
 
-  let record = apply(c, ProxySpec(vhost: v, origin: opts.origin, proxied: true))
+  let record = apply(c, ProxySpec(vhost: v, origin: origin, proxied: true))
   echo "proxy: " & record.recordType & "  " & record.name & "  -> " &
        record.content & "  proxied=" & $record.proxied
 

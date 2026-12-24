@@ -2,19 +2,27 @@
 ##
 ## One binary, one action. The API client and the record operations
 ## are in the library beside it.
+##
+## The options come from the environment, marshalled there by the
+## shim. There is no parsing here: the shim has already decided what
+## the options are.
 
-import std/[json, os]
+import std/json
 import ./api
 import ./cmdopts
 
 proc main*() =
-  let opts = parseOptions(commandLineParams())
+  let zoneName = envOr("CLOUDFLARE_ZONE", "")
+  let asJson = isTrue("CLOUDFLARE_JSON")
+
+  if zoneName.len == 0:
+    raise newException(CloudflareError, "--zone is required")
+
   let c = credentialsFromEnv()
-  let zoneName = if opts.zone.len > 0: opts.zone else: "angelic.cloud"
   let zone = zones(c, zoneName)
   let records = dnsRecords(c, zone.id)
 
-  if opts.json:
+  if asJson:
     var j = newJArray()
     for r in records:
       j.add(%*{
