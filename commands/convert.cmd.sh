@@ -15,12 +15,12 @@
 #      disk with **disko**, installs the configuration, and reboots.
 #
 # The disk is *declared*, not inherited: disko writes a GPT with an
-# ESP and a root filesystem, from the layout in nixos/disko.nix. The
+# ESP and a root filesystem, from the layout in the box's own disko.nix. The
 # configuration is the *host's*, not the project's — it says what the
 # host is, a Hydra CI server, and not what it builds.
 #
 # The whole host is a flake: nixos/flake.nix, with the disk in
-# nixos/disko.nix and the system in nixos/configuration.nix.
+# the box's own disko.nix and the system in its configuration.nix.
 #
 # Usage:
 #   hb convert                 ; convert the host
@@ -93,7 +93,15 @@ if [[ ! -f "$key" ]]; then
 fi
 
 # The flake: the whole host, disk and system.
-flake_dir="${g_dir}/nixos"
+#
+# The box says where its own configuration is, in its meta, and the
+# path is relative to the box directory. So a second box brings its
+# own configuration with it, and the conversion does not assume where
+# any of them keep it.
+config_path="$(jq -r '.meta.nixosConfig // empty' "${box_dir}/.box.json" 2>/dev/null)"
+[[ -z "$config_path" ]] && config_path="nixos"
+
+flake_dir="${box_dir}/${config_path}"
 
 if [[ ! -f "${flake_dir}/flake.nix" ]]; then
     echo "error: no host flake: ${flake_dir}/flake.nix" >&2

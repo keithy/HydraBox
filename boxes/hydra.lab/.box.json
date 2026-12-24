@@ -30,23 +30,13 @@
     "keyName": "hydrabox-key",
     "keyFile": "~/.ssh/hydrabox-key.pem"
   },
-  "probe": {
-    "enable": true,
-    "from": [
-      "/etc",
-      "/boot/.box.json"
-    ],
-    "to": "/Users/keith/code/HydraBox/boxes/hydra.lab/(probed)"
-  },
   "meta": {
     "costNote": "Hetzner cx43: ~€0.026/hr while it runs; a stopped server is still billed, so a parked host is a snapshot",
     "purpose": "Disposable large x86 Hydra CI host — parked between builds",
     "size": "large",
     "arch": "amd64",
     "provider": "hetzner",
-    "nixosChannel": "26.11"
-  },
-  "generated": {
-    "sources": "9dab27abe8fcb14091a7bdc0f9326f6ce4cd709d2f8788d28f3402ecaf15ccef"
+    "nixosChannel": "26.11",
+    "nixosConfig": "nixos"
   }
 }
