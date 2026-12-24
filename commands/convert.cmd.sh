@@ -263,6 +263,12 @@ echo "  nixos-anywhere, from inside the installer"
 #
 # A tarball is a file, and a file crosses an ssh connection in one
 # piece, with no such subtlety.
+#
+# And it fails loudly. A stream that goes nowhere extracts nothing,
+# and nothing says so — the install would then fail on a missing
+# flake, which looks like a broken configuration rather than a
+# transfer that did not happen. The tarball is either there or it is
+# not, and the conversion checks which.
 remote_flake="/root/hydrabox"
 tarball="$(mktemp -t hydrabox-flake.XXXXXX).tar"
 trap 'rm -f "$tarball" "$tarball.gz"' EXIT
