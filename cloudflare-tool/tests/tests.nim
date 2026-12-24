@@ -67,6 +67,21 @@ suite "the metadata":
     check quoted == "'it'\\''s'"
     check quoted.len == "it's".len + 5
 
+suite "the usage block":
+  test "the breadcrumbs go in front of the command":
+    # The binary reads the breadcrumbs from the environment — the
+    # framework exports its shell variables — so it knows where the
+    # command is.
+    let usage = usageBlock(commands()[0], "hb cloudflare dns-list")
+    check usage.startsWith("hb cloudflare dns-list")
+    check usage.contains("--zone=<name>")
+
+  test "every option line carries the breadcrumbs":
+    let usage = usageBlock(commands()[0], "hb cloudflare dns-list")
+    for line in usage.splitLines():
+      if line.len > 0:
+        check line.startsWith("hb cloudflare dns-list")
+
 suite "the confirmation":
   test "a write without confirmation is refused":
     # The framework is dry-run unless --confirm is given, and the

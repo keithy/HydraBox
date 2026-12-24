@@ -2,12 +2,11 @@
 # `hb cloudflare reverse-proxy` — put a name in front of the box.
 #
 # The client is a Nim binary, and it does the work. This file is the
-# command's shell: it takes the metadata the dispatcher fetched from
-# the binary, and runs the binary.
+# command's shell: it takes the metadata from the binary — which
+# knows its own description and usage, and reads the framework's
+# breadcrumbs from the environment — and runs the binary.
 #
-# The description and the usage are not written here. They come from
-# the binary, next to the code that implements the command, so there
-# is one copy of them and it cannot drift.
+# There is no logic here but the metadata and the exec.
 
 me "$BASH_SOURCE" #tradition
 
@@ -27,15 +26,7 @@ fi
 s_description="${s_description_reverse_proxy:-put a name in front of the box.}"
 s_usage="${s_usage_reverse_proxy:-}"
 
-if $METADATAONLY; then
-    # The usage block is assembled here rather than in the binary,
-    # because the binary cannot know the framework's breadcrumbs.
-    s_usage="
-$breadcrumbs                    ; the command
-$(printf '%s' "$s_usage" | sed "s|^|$breadcrumbs |")
-"
-    return
-fi
+$METADATAONLY && return
 
 if [[ -z "${CLOUDFLARE_TOOL}" ]]; then
     echo "error: the cloudflare client is not built" >&2

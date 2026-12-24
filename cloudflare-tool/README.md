@@ -39,6 +39,21 @@ eval "$("${CLOUDFLARE_TOOL}" metadata 2>/dev/null)"
 
 The binary prints shell assignments, and the framework's shell
 evaluates them. That is the whole of the contract between the two.
+
+**The binary also reads the framework's breadcrumbs from the
+environment**, so it compiles the whole usage block itself — the
+command's own path and every option:
+
+```
+hb cloudflare dns-list                       the command
+hb cloudflare dns-list --zone=<name>         list the records in this zone
+hb cloudflare dns-list --json                the records as JSON
+```
+
+The framework runs with `set -o allexport`, so its shell variables are
+in the environment of everything it runs. The binary gets `breadcrumbs`
+from there.
+
 See `../PLAN-nim-cli.md` for why the framework's contract cannot be
 met by a Nim process directly.
 

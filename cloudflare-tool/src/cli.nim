@@ -130,24 +130,56 @@ proc shellQuote*(s: string): string =
   ## shell word and nothing else.
   "'" & s.replace("'", "'\\''") & "'"
 
+proc breadcrumbs*(): string =
+  ## The framework's breadcrumbs, from the environment.
+  ##
+  ## The framework runs with `set -o allexport`, so its shell
+  ## variables are in the environment of everything it runs. The
+  ## breadcrumbs are one of them: the trail of command names the
+  ## framework keeps as it descends the tree.
+  ##
+  ## This is how the binary can put the command's own path in its
+  ## usage block — it is told where it is.
+  getEnv("breadcrumbs")
+
+proc usageBlock*(c: CommandInfo, crumbs: string): string =
+  ## The command's usage block, with the breadcrumbs in it.
+  ##
+  ## The first line is the command on its own, and the rest are the
+  ## options, each with the path in front of it.
+  let lines = c.usage.splitLines()
+  var usage = crumbs & "                    ; the command\n"
+  for line in lines:
+    if line.len > 0:
+      usage.add(crumbs & " " & line & "\n")
+  usage
+
 proc metadata*(name: string) =
   ## The command's metadata, as shell assignments.
   ##
-  ## The framework sources the wrapper, and the wrapper evaluates
-  ## this. So the output is `s_description=…` and `s_usage=…`, and
-  ## nothing else — the framework's shell reads it as variables.
+  ## The framework sources the command file, and the command file
+  ## evaluates this. So the output is `s_description=…` and
+  ## `s_usage=…`, and nothing else — the framework's shell reads it
+  ## as variables.
+  ##
+  ## The usage block carries the framework's breadcrumbs, which come
+  ## from the environment. So the binary knows where the command is,
+  ## and the whole block is assembled here.
   let info = commandInfo(name)
   if info.isNone:
     raise newException(CloudflareError, "no such command: " & name)
 
+  let crumbs = breadcrumbs()
+  let usage = if crumbs.len > 0: usageBlock(info.get, crumbs) else: info.get.usage
+
   echo "s_description=" & shellQuote(info.get.description)
-  echo "s_usage=" & shellQuote(info.get.usage)
+  echo "s_usage=" & shellQuote(usage)
 
   # And with the command's name in the variable's name, so that a
   # command file can pick it out of the suite's set.
   let suffix = info.get.name.replace("-", "_")
   echo "s_description_" & suffix & "=" & shellQuote(info.get.description)
-  echo "s_usage_" & suffix & "=" & shellQuote(info.get.usage)
+  echo "s_usage_" & suffix & "=" & shellQuote(usage)
 
 proc suiteMetadata*() =
   ## The suite's metadata, as shell assignments.
@@ -158,13 +190,21 @@ proc suiteMetadata*() =
   ## Each command's description and usage is a variable with the
   ## command's name on it, and the framework's shell evaluates them
   ## all at once.
+  let crumbs = breadcrumbs()
+
   for c in commands():
     # The variable's name has the command's name in it, with the
     # dashes turned into underscores, so that the shell can write it
     # without quoting.
     let name = c.name.replace("-", "_")
+    # The usage block carries the breadcrumbs, so the command's own
+    # path is in it. The breadcrumbs at this level are the suite's,
+    # so the command's name is added to them.
+    let path = if crumbs.len > 0: crumbs & " " & c.name else: c.name
+    let usage = if crumbs.len > 0: usageBlock(c, path) else: c.usage
+
     echo "s_description_" & name & "=" & shellQuote(c.description)
-    echo "s_usage_" & name & "=" & shellQuote(c.usage)
+    echo "s_usage_" & name & "=" & shellQuote(usage)
 
 proc usage*() =
   echo """usage:
