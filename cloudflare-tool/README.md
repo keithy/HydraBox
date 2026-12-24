@@ -26,6 +26,35 @@ hb cloudflare reverse-proxy  put a name in front of the box
 hb cloudflare setup          build the client
 ```
 
+**The commands are `.cmd.conf` shims.** That is the framework's own
+mechanism for a command that is not a shell script: the `.conf` is
+read for the command's metadata, and the framework then runs the file
+of the same name beside it. The estate's `config.cmd.conf` and
+`config.py` are the same shape.
+
+```
+commands/dns-list.cmd.conf    the shim
+commands/dns-list             the binary, linked beside it
+```
+
+**The options are marshalled into the environment.** The framework
+exports its shell variables — `set -o allexport` — so a variable the
+shim declares is in the environment of the binary:
+
+```bash
+--vhost=*) export CLOUDFLARE_VHOST="${1#--vhost=}" ;;
+```
+
+and the binary reads it:
+
+```nim
+result.vhost = envOr("CLOUDFLARE_VHOST", "")
+```
+
+The framework's own flags — `CONFIRM`, `DRYRUN`, `VERBOSE` — are
+already exported by the framework, and the binary reads those too.
+Nothing is passed on the command line.
+
 **The descriptions come from the binary.** The framework's listing
 pass sources each command file and reads the variables it set — and
 the command files ask the binary for theirs, so the description and
@@ -122,12 +151,10 @@ cloudflare-tool/
 ├── cloudflare_tool.nimble
 ├── cloudflare-tool.conf
 ├── commands/
-│   ├── dns-list.cmd.sh        one stub per command
-│   ├── dns-set.cmd.sh
-│   ├── reverse-proxy.cmd.sh
-│   └── setup.cmd.sh
-├── lib/
-│   └── cloudflare.sh
+│   ├── dns-list.cmd.conf      one shim per command
+│   ├── dns-set.cmd.conf
+│   ├── reverse-proxy.cmd.conf
+│   └── setup.cmd.conf
 ├── src/
 │   ├── api.nim          the API client
 │   ├── cli.nim          the command line
@@ -147,10 +174,12 @@ name from the file's name.
 `src/cloudflare_tool.nim` is a shim over `src/cli.nim`. The `build` task
 compiles `cli.nim` directly, and the two produce the same binary.
 
-**The command files are stubs.** Each one takes its metadata from the
+**The command files are shims.** Each one takes its metadata from the
 framework's shell — which the dispatcher filled in from the binary —
-and runs the binary with its own name. There is no logic in them but
-the metadata and the exec.
+marshals its options into the environment, and execs the binary.
+
+**The setup command is not a shim.** It does the work itself, because
+it is the thing that builds the binary, and it cannot be a link to it.
 
 ## A note on Nim's `case`
 

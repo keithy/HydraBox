@@ -81,6 +81,12 @@ mise.local.toml
 # The client is a Nim binary, and it is built from the source beside
 # it. The binary is not committed: it is built by 'hb cloudflare
 # setup', and it is a build artefact.
+#
+# The links beside the command shims are the same thing — they point
+# at the built binary, and the setup command makes them.
 cloudflare-tool/bin/
 cloudflare-tool/build/
 cloudflare-tool/buildtests/
+cloudflare-tool/commands/dns-list
+cloudflare-tool/commands/dns-set
+cloudflare-tool/commands/reverse-proxy

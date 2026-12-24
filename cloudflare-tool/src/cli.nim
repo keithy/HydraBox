@@ -40,8 +40,27 @@ type
     description*: string
     usage*: string
 
+proc envOr*(name: string, fallback: string): string =
+  ## An environment variable, or a fallback if it is not set.
+  let value = getEnv(name)
+  if value.len > 0: value else: fallback
+
+proc isTrue*(name: string): bool =
+  ## Whether an environment variable is set to something true.
+  ##
+  ## The framework's flags are shell variables, and it runs with
+  ## `set -o allexport`, so they are in the environment: CONFIRM,
+  ## DRYRUN, VERBOSE and the rest.
+  let value = getEnv(name).toLowerAscii()
+  value == "true" or value == "1" or value == "yes"
+
 proc parseOptions*(args: seq[string]): Options =
   ## The options.
+  ##
+  ## The command's own options come from the arguments, and the
+  ## framework's flags come from the environment — the framework
+  ## declares them as shell variables and exports them, so the binary
+  ## reads them without the shim having to pass them on.
   result = Options(
     vhost: "",
     origin: "",
@@ -52,7 +71,7 @@ proc parseOptions*(args: seq[string]): Options =
     off: false,
     json: false,
     zone: "",
-    confirm: false
+    confirm: isTrue("CONFIRM")
   )
 
   # The value of an option is everything after the "=".
@@ -60,6 +79,24 @@ proc parseOptions*(args: seq[string]): Options =
   # Nim's `case` matches the whole string, so "--vhost=" alone would
   # only match an option with no value. The prefix is stripped here
   # instead, and the case matches the flag on its own.
+  # The command's own options are marshalled into the environment by
+  # the shim, and are read from there. The framework exports its shell
+  # variables, so a variable the shim declares is in the environment
+  # of the binary.
+  #
+  # The arguments are read as well, so that the binary can be run
+  # directly — which is how it is tested, and how it is run when
+  # someone reaches for it rather than through the framework.
+  result.vhost = envOr("CLOUDFLARE_VHOST", "")
+  result.origin = envOr("CLOUDFLARE_ORIGIN", "")
+  result.name = envOr("CLOUDFLARE_NAME", "")
+  result.recordType = envOr("CLOUDFLARE_TYPE", "A")
+  result.content = envOr("CLOUDFLARE_CONTENT", "")
+  result.zone = envOr("CLOUDFLARE_ZONE", "")
+  result.proxied = isTrue("CLOUDFLARE_PROXIED")
+  result.off = isTrue("CLOUDFLARE_OFF")
+  result.json = isTrue("CLOUDFLARE_JSON")
+
   for arg in args:
     var flag = arg
     var value = ""

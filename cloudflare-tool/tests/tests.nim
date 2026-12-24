@@ -6,7 +6,7 @@
 ##
 ##     nimble test
 
-import std/[options, sequtils, strutils, unittest]
+import std/[options, os, sequtils, strutils, unittest]
 import ../src/api
 import ../src/dns
 import ../src/proxy
@@ -66,6 +66,42 @@ suite "the metadata":
     let quoted = shellQuote("it's")
     check quoted == "'it'\\''s'"
     check quoted.len == "it's".len + 5
+
+suite "the marshalled options":
+  test "the options come from the environment":
+    # The shim marshals the options into the environment, and the
+    # binary reads them from there. So a variable in the environment
+    # is the option.
+    putEnv("CLOUDFLARE_VHOST", "hydra.angelic.cloud")
+    putEnv("CLOUDFLARE_ORIGIN", "1.2.3.4")
+    defer: delEnv("CLOUDFLARE_VHOST"); delEnv("CLOUDFLARE_ORIGIN")
+
+    var opts = parseOptions(@[])
+    check opts.vhost == "hydra.angelic.cloud"
+    check opts.origin == "1.2.3.4"
+
+  test "a boolean option is read from the environment":
+    putEnv("CLOUDFLARE_PROXIED", "true")
+    defer: delEnv("CLOUDFLARE_PROXIED")
+
+    var opts = parseOptions(@[])
+    check opts.proxied
+
+  test "the arguments override the environment":
+    putEnv("CLOUDFLARE_VHOST", "from.the.environment")
+    defer: delEnv("CLOUDFLARE_VHOST")
+
+    var opts = parseOptions(@["--vhost=from.the.arguments"])
+    check opts.vhost == "from.the.arguments"
+
+  test "the framework's own flags are read from the environment":
+    # CONFIRM is the framework's own variable, and it is exported, so
+    # the binary sees it without the shim passing it on.
+    putEnv("CONFIRM", "true")
+    defer: delEnv("CONFIRM")
+
+    var opts = parseOptions(@[])
+    check opts.confirm
 
 suite "the usage block":
   test "the breadcrumbs go in front of the command":
