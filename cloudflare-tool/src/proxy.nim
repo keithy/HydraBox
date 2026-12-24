@@ -39,7 +39,7 @@ proc remove*(c: Credentials, v: Vhost): Option[DnsRecord] =
   let records = dnsRecords(c, zone.id)
   let found = findRecord(records, v.name, "A")
 
-  if found.isNone:
+  if found.isNone():
     return none(DnsRecord)
 
   removeDnsRecord(c, zone.id, found.get.id)

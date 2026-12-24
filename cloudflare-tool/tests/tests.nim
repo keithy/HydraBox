@@ -10,7 +10,7 @@ import std/[options, os, unittest]
 import ../src/api
 import ../src/dns
 
-import ../src/cli
+import ../src/options
 
 suite "the vhost":
   test "the zone is the last two labels":

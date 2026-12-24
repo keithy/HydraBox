@@ -28,11 +28,10 @@ $METADATAONLY && return
 
 tool_dir="$(cd "${my_dir}/.." && pwd)"
 commands_dir="${tool_dir}/commands"
-binary="${tool_dir}/bin/cloudflare_tool"
-
 if [[ "${1:-}" == "--clean" ]]; then
     rm -rf "${tool_dir}/build" "${tool_dir}/buildtests"
-    rm -f "$binary" "${tool_dir}/bin/cloudflare-test"
+    rm -f "${tool_dir}"/bin/dns_list "${tool_dir}"/bin/dns_set \
+          "${tool_dir}"/bin/reverse_proxy "${tool_dir}/bin/cloudflare-test"
     for shim in "${commands_dir}"/*.cmd.conf; do
         [[ -f "$shim" ]] || continue
         name="$(basename "${shim}" .cmd.conf)"
@@ -59,15 +58,16 @@ if command -v nimble &>/dev/null; then
         exit 1
     }
 else
-    nim c -d:ssl -d:release --nimcache:build -o:"$binary" src/cli.nim || {
-        echo "error: the client did not build" >&2
-        exit 1
-    }
-fi
-
-if [[ ! -x "$binary" ]]; then
-    echo "error: the client was not built" >&2
-    exit 1
+    # Without nimble, each command is compiled on its own. The names
+    # are underscored, because a Nim module name cannot carry a
+    # hyphen.
+    for module in dns_list dns_set reverse_proxy; do
+        nim c -d:ssl -d:release --nimcache:build \
+            -o:"${tool_dir}/bin/${module}" "src/${module}.nim" || {
+            echo "error: the client did not build" >&2
+            exit 1
+        }
+    done
 fi
 
 echo
@@ -75,11 +75,22 @@ echo "setup:   linking it beside the commands"
 
 # One link per command, under the command's own name. The framework
 # finds a .cmd.conf's sibling by that name.
+#
+# The binary is named with an underscore, because a Nim module name
+# cannot carry a hyphen. The link is named with the hyphen, because
+# that is the name the framework looks for.
 linked=0
 for shim in "${commands_dir}"/*.cmd.conf; do
     [[ -f "$shim" ]] || continue
     name="$(basename "${shim}" .cmd.conf)"
-    ln -sf "$binary" "${commands_dir}/${name}"
+    built="${tool_dir}/bin/${name//-/_}"
+
+    if [[ ! -x "$built" ]]; then
+        echo "error: the client for ${name} was not built" >&2
+        exit 1
+    fi
+
+    ln -sf "$built" "${commands_dir}/${name}"
     echo "          ${commands_dir}/${name}"
     linked=$((linked + 1))
 done
