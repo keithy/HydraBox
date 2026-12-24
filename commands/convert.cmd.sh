@@ -20,7 +20,8 @@
 # host is, a Hydra CI server, and not what it builds.
 #
 # The whole host is a flake: nixos/flake.nix, with the disk in
-# the box's own disko.nix and the system in its configuration.nix.
+# the box's own disko.nix and the system in its two layers:
+# configuration.box.nix and configuration.hydra.nix.
 #
 # Usage:
 #   hb convert                 ; convert the host
@@ -123,7 +124,8 @@ if ! $CONFIRM; then
     echo "  1. stream the NixOS installer image, and kexec into it"
     echo "  2. nixos-anywhere, from inside the installer:"
     echo "       disko writes the disk from ${flake_dir}/disko.nix"
-    echo "       nixos-install installs ${flake_dir}/configuration.nix"
+    echo "       nixos-install installs ${flake_dir}/configuration.box.nix"
+    echo "                          and ${flake_dir}/configuration.hydra.nix"
     echo "  3. the box reboots into it, and Hydra is running"
     exit 0
 fi

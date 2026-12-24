@@ -198,7 +198,7 @@ described, and the declaration is a file you can read.
 The Hydra services are not scripted into the host. They are declared
 in the host's NixOS configuration:
 
-```nix title="boxes/hydra.lab/nixos/configuration.nix"
+```nix title="boxes/hydra.lab/nixos/configuration.hydra.nix"
 services.hydra.enable = true;
 services.hydra.ws.enable = true;
 services.hydra-builder.enable = true;

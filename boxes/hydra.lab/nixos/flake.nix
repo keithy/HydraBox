@@ -29,7 +29,9 @@
         system = "x86_64-linux";
         modules = [
           disko.nixosModules.disko
+          # The disk, the box, and the Hydra services on it.
           ./disko.nix
+          ./configuration.box.nix
           ./configuration.hydra.nix
         ];
       };

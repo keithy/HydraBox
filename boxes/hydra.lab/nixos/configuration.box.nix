@@ -1,0 +1,58 @@
+# The box's own configuration.
+#
+# This is the box layer: what this host is, as a machine. Its name,
+# how it is reached, what it has on it. Not what it does — the Hydra
+# services are the layer above.
+#
+# It is a module of the flake beside it, and the flake is what
+# nixos-anywhere installs onto the box. The other modules of the
+# flake are the Hydra layer, and the disk: disko.nix says what the
+# disk is.
+#
+# The box is a rented one. It is destroyed and reified, and the
+# provider reuses the address, so nothing here may assume it is the
+# machine that was there before.
+
+{ config, pkgs, lib, modulesPath, ... }:
+
+{
+  # The hardware, from the profile rather than from a generated file.
+  #
+  # The generated hardware configuration declares the filesystems as
+  # well — and disko declares them too, and two declarations of the
+  # same thing is a conflict: the install fails with "conflicting
+  # definition values" unless one of them gives way. disko's is the
+  # right one, because it is the declared layout, and it is what the
+  # snapshot captures.
+  #
+  # So the generated file is not imported. The qemu-guest profile
+  # carries the kernel modules and the initrd's knowledge of the
+  # virtio devices, and it is what the nixos-anywhere examples use
+  # for the same reason.
+  imports = [
+    (modulesPath + "/installer/scan/not-detected.nix")
+    (modulesPath + "/profiles/qemu-guest.nix")
+  ];
+
+  networking.hostName = "hydra";
+
+  # The host is reached over ssh, and the key is the box's own — the
+  # one the provider injects and that the remote configuration uses.
+  # Without it the box cannot be reached after the conversion, because
+  # the conversion replaces the whole operating system, keys and all.
+  services.openssh.enable = true;
+  services.openssh.settings.PermitRootLogin = "yes";
+  users.users.root.openssh.authorizedKeys.keys = [
+    "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOG0bPah98hBG77IeymnM1Nhe9Hl4RLN1caa5PwTzdUm hydrabox-key"
+  ];
+
+  environment.systemPackages = with pkgs; [
+    git
+    jq
+    curl
+  ];
+
+  # --- the module's own bookkeeping -----------------------------------
+
+  system.stateVersion = "26.11";
+}
