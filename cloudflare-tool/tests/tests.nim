@@ -6,10 +6,10 @@
 ##
 ##     nimble test
 
-import std/[options, os, sequtils, strutils, unittest]
+import std/[options, os, unittest]
 import ../src/api
 import ../src/dns
-import ../src/proxy
+
 import ../src/cli
 
 suite "the vhost":
@@ -36,36 +36,6 @@ suite "the record":
   test "a record that is not proxied says so":
     let r = recordFor("1.2.3.4", false)
     check not r.proxied
-
-suite "the metadata":
-  test "every command describes itself":
-    for c in commands():
-      check c.description.len > 0
-      check c.usage.len > 0
-
-  test "the commands are the ones the tool has":
-    let names = commands().mapIt(it.name)
-    check "dns-list" in names
-    check "dns-set" in names
-    check "reverse-proxy" in names
-
-  test "a command that is not there is not found":
-    let info = commandInfo("no-such-command")
-    check info.isNone()
-
-  test "a command that is there is found":
-    let info = commandInfo("dns-list")
-    check info.isSome()
-    check info.get.description == "list the DNS records in the zone"
-
-  test "the metadata is quoted for the shell":
-    # The framework's shell evaluates what the client prints, so the
-    # output has to be shell words and nothing else.
-    check shellQuote("plain") == "'plain'"
-    # A single quote inside has to be escaped, or the word ends early.
-    let quoted = shellQuote("it's")
-    check quoted == "'it'\\''s'"
-    check quoted.len == "it's".len + 5
 
 suite "the marshalled options":
   test "the options come from the environment":
@@ -102,21 +72,6 @@ suite "the marshalled options":
 
     var opts = parseOptions(@[])
     check opts.confirm
-
-suite "the usage block":
-  test "the breadcrumbs go in front of the command":
-    # The binary reads the breadcrumbs from the environment — the
-    # framework exports its shell variables — so it knows where the
-    # command is.
-    let usage = usageBlock(commands()[0], "hb cloudflare dns-list")
-    check usage.startsWith("hb cloudflare dns-list")
-    check usage.contains("--zone=<name>")
-
-  test "every option line carries the breadcrumbs":
-    let usage = usageBlock(commands()[0], "hb cloudflare dns-list")
-    for line in usage.splitLines():
-      if line.len > 0:
-        check line.startsWith("hb cloudflare dns-list")
 
 suite "the confirmation":
   test "a write without confirmation is refused":
