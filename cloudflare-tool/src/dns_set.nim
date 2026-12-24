@@ -21,7 +21,8 @@ proc main*() =
   let confirm = isTrue("CONFIRM")
 
   if zoneName.len == 0:
-    raise newException(CloudflareError, "--zone is required")
+    raise newException(CloudflareError,
+      "no zone — set CLOUDFLARE_ZONE, or pass --zone")
   if name.len == 0:
     raise newException(CloudflareError, "--name is required")
   if content.len == 0:

@@ -16,7 +16,7 @@ proc main*() =
   let asJson = isTrue("CLOUDFLARE_JSON")
 
   if zoneName.len == 0:
-    raise newException(CloudflareError, "--zone is required")
+    raise newException(CloudflareError, "CLOUDFLARE_ZONE is required")
 
   let c = credentialsFromEnv()
   let zone = zones(c, zoneName)
