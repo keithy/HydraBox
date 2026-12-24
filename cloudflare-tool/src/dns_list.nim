@@ -12,11 +12,11 @@ import ./api
 import ./cmdopts
 
 proc main*() =
-  let zoneName = envOr("CLOUDFLARE_ZONE", "")
-  let asJson = isTrue("CLOUDFLARE_JSON")
+  let zoneName = envOr("CLOUDFLARE__ZONE", "")
+  let asJson = isTrue("CLOUDFLARE__JSON")
 
   if zoneName.len == 0:
-    raise newException(CloudflareError, "CLOUDFLARE_ZONE is required")
+    raise newException(CloudflareError, "CLOUDFLARE__ZONE is required")
 
   let c = credentialsFromEnv()
   let zone = zones(c, zoneName)

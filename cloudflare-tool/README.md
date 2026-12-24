@@ -42,14 +42,24 @@ exports its shell variables — `set -o allexport` — so a variable the
 shim declares is in the environment of the binary:
 
 ```bash
---vhost=*) export CLOUDFLARE_VHOST="${1#--vhost=}" ;;
+--vhost=*) export CLOUDFLARE__VHOST="${1#--vhost=}" ;;
 ```
 
 and the binary reads it:
 
 ```nim
-result.vhost = envOr("CLOUDFLARE_VHOST", "")
+result.vhost = envOr("CLOUDFLARE__VHOST", "")
 ```
+
+**The names are the estate's scheme: `APP__FIELD`.** The app is the
+tool, and the field is the option's name — `CLOUDFLARE__ZONE` is the
+zone, `CLOUDFLARE__VHOST` is the vhost, and `CLOUDFLARE__API_KEY` is
+the credential. The credential has been in the scheme all along; the
+options now are too.
+
+The scheme comes from the Tactical Tools vault, where it is spelled
+out in `TTVault >> funcNormalizeOn:` and exercised in
+`TTVaultExamples`.
 
 The framework's own flags — `CONFIRM`, `DRYRUN`, `VERBOSE` — are
 already exported by the framework, and the binary reads those too.

@@ -13,16 +13,16 @@ import ./api
 import ./cmdopts
 
 proc main*() =
-  let zoneName = envOr("CLOUDFLARE_ZONE", "")
-  let name = envOr("CLOUDFLARE_NAME", "")
-  let content = envOr("CLOUDFLARE_CONTENT", "")
-  let recordType = envOr("CLOUDFLARE_TYPE", "A")
-  let proxied = isTrue("CLOUDFLARE_PROXIED")
+  let zoneName = envOr("CLOUDFLARE__ZONE", "")
+  let name = envOr("CLOUDFLARE__NAME", "")
+  let content = envOr("CLOUDFLARE__CONTENT", "")
+  let recordType = envOr("CLOUDFLARE__TYPE", "A")
+  let proxied = isTrue("CLOUDFLARE__PROXIED")
   let confirm = isTrue("CONFIRM")
 
   if zoneName.len == 0:
     raise newException(CloudflareError,
-      "no zone — set CLOUDFLARE_ZONE, or pass --zone")
+      "no zone — set CLOUDFLARE__ZONE, or pass --zone")
   if name.len == 0:
     raise newException(CloudflareError, "--name is required")
   if content.len == 0:

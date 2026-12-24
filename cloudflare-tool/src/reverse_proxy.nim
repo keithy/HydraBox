@@ -18,9 +18,9 @@ import ./dns
 import ./proxy
 
 proc main*() =
-  let vhostName = envOr("CLOUDFLARE_VHOST", "")
-  let origin = envOr("CLOUDFLARE_ORIGIN", "")
-  let off = isTrue("CLOUDFLARE_OFF")
+  let vhostName = envOr("CLOUDFLARE__VHOST", "")
+  let origin = envOr("CLOUDFLARE__ORIGIN", "")
+  let off = isTrue("CLOUDFLARE__OFF")
   let confirm = isTrue("CONFIRM")
 
   if vhostName.len == 0:

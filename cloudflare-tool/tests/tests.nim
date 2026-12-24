@@ -42,30 +42,30 @@ suite "the marshalled options":
     # The shim marshals the options into the environment, and the
     # binary reads them by name. So a variable in the environment is
     # the option.
-    putEnv("CLOUDFLARE_VHOST", "hydra.angelic.cloud")
-    defer: delEnv("CLOUDFLARE_VHOST")
+    putEnv("CLOUDFLARE__VHOST", "hydra.angelic.cloud")
+    defer: delEnv("CLOUDFLARE__VHOST")
 
-    check envOr("CLOUDFLARE_VHOST", "") == "hydra.angelic.cloud"
+    check envOr("CLOUDFLARE__VHOST", "") == "hydra.angelic.cloud"
 
   test "a value that is not there falls back":
-    delEnv("CLOUDFLARE_VHOST")
-    check envOr("CLOUDFLARE_VHOST", "the fallback") == "the fallback"
+    delEnv("CLOUDFLARE__VHOST")
+    check envOr("CLOUDFLARE__VHOST", "the fallback") == "the fallback"
 
   test "a boolean is read from the environment":
-    putEnv("CLOUDFLARE_PROXIED", "true")
-    defer: delEnv("CLOUDFLARE_PROXIED")
+    putEnv("CLOUDFLARE__PROXIED", "true")
+    defer: delEnv("CLOUDFLARE__PROXIED")
 
-    check isTrue("CLOUDFLARE_PROXIED")
+    check isTrue("CLOUDFLARE__PROXIED")
 
   test "a boolean that is not set is false":
-    delEnv("CLOUDFLARE_PROXIED")
-    check not isTrue("CLOUDFLARE_PROXIED")
+    delEnv("CLOUDFLARE__PROXIED")
+    check not isTrue("CLOUDFLARE__PROXIED")
 
   test "a boolean is true whatever it is written as":
     for value in ["true", "TRUE", "1", "yes"]:
-      putEnv("CLOUDFLARE_PROXIED", value)
-      check isTrue("CLOUDFLARE_PROXIED")
-    defer: delEnv("CLOUDFLARE_PROXIED")
+      putEnv("CLOUDFLARE__PROXIED", value)
+      check isTrue("CLOUDFLARE__PROXIED")
+    defer: delEnv("CLOUDFLARE__PROXIED")
 
   test "the framework's own flags are read from the environment":
     # CONFIRM is the framework's own variable, and it is exported, so
