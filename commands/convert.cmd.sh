@@ -255,10 +255,14 @@ echo "  nixos-anywhere, from inside the installer"
 # The configuration is copied to the box first: nixos-anywhere reads
 # it there, and it cannot reach this machine.
 #
-# It is copied with scp, into a tarball, because a tar stream piped
-# into ssh does not arrive: ssh takes the stream for its own stdin,
-# and the tar gets nothing. A tarball is a file, and a file crosses
-# an ssh connection.
+# It is copied as a tarball over scp, rather than as a tar stream piped
+# into ssh. The stream works — but only if the remote command is one
+# quoted argument, and the framework's IFS splits on newlines, so a
+# multi-line command given as separate words becomes several remote
+# commands and the second one is run on its own.
+#
+# A tarball is a file, and a file crosses an ssh connection in one
+# piece, with no such subtlety.
 remote_flake="/root/hydrabox"
 tarball="$(mktemp -t hydrabox-flake.XXXXXX).tar"
 trap 'rm -f "$tarball" "$tarball.gz"' EXIT

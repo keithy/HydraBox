@@ -30,7 +30,7 @@
         modules = [
           disko.nixosModules.disko
           ./disko.nix
-          ./configuration.nix
+          ./configuration.hydra.nix
         ];
       };
 
