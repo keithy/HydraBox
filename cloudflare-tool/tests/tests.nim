@@ -10,7 +10,7 @@ import std/[options, os, unittest]
 import ../src/api
 import ../src/dns
 
-import ../src/options
+import ../src/cmdopts
 
 suite "the vhost":
   test "the zone is the last two labels":

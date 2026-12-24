@@ -7,7 +7,7 @@
 
 import std/os
 import ./api
-import ./options
+import ./cmdopts
 
 proc main*() =
   let opts = parseOptions(commandLineParams())

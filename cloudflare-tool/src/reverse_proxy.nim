@@ -10,7 +10,7 @@
 import std/[os, options]
 import ./api
 import ./dns
-import ./options
+import ./cmdopts
 import ./proxy
 
 proc main*() =
