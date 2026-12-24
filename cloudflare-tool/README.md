@@ -154,7 +154,7 @@ cloudflare-tool/
 │   ├── dns-list.cmd.conf      one shim per command
 │   ├── dns-set.cmd.conf
 │   ├── reverse-proxy.cmd.conf
-│   └── setup.cmd.conf
+│   └── setup.cmd.sh           a shell command, so a shell command
 ├── src/
 │   ├── api.nim          the API client
 │   ├── cli.nim          the command line
@@ -178,8 +178,11 @@ compiles `cli.nim` directly, and the two produce the same binary.
 framework's shell — which the dispatcher filled in from the binary —
 marshals its options into the environment, and execs the binary.
 
-**The setup command is not a shim.** It does the work itself, because
-it is the thing that builds the binary, and it cannot be a link to it.
+**The setup command is a `.cmd.sh`, not a `.cmd.conf`.** It is a shell
+script, so it is a shell command — and it does the work itself,
+because it is the thing that builds the binary and cannot be a link to
+it. That is the estate's convention: a `.cmd.conf` for a command that
+is not a shell script, a `.cmd.sh` for one that is.
 
 ## A note on Nim's `case`
 

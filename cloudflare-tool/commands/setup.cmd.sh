@@ -1,19 +1,19 @@
 #!/usr/bin/env bash
-# setup.cmd.conf — bash metadata shim for the cloudflare client.
+# setup.cmd.sh — build the cloudflare client.
 #
-# The client is a Nim binary, and it does the work. This file is the
-# shim the framework reads for the command's metadata — the same shape
-# the estate's other non-shell commands use.
+# The client is a Nim binary, and it has to be built before it can be
+# used. This builds it and links it beside each command's shim, under
+# the command's own name — because that is what the framework looks
+# for: a .cmd.conf file looks for a file of the same name beside it.
 #
-# The description and the usage are not written here. They come from
-# the binary, next to the code that implements the command, so there
-# is one copy of them and it cannot drift. The binary reads the
-# framework's breadcrumbs from the environment, so it can put the
-# command's own path in the usage block.
+# The build needs a Nim toolchain, and it needs SSL: without it,
+# std/httpclient refuses to connect over TLS, and the whole client is
+# TLS. The define is in the source, so it does not matter how the
+# binary is compiled.
 #
-# The binary is this directory's sibling, named for the command. The
-# framework finds it by that name: a .cmd.conf file looks for a file
-# of the same name beside it, with or without an extension.
+# This is a .cmd.sh rather than a .cmd.conf, because it is a shell
+# script — and it does the work itself rather than handing over to the
+# binary, because the binary is what it is building.
 
 me "$BASH_SOURCE"
 
@@ -36,7 +36,6 @@ if [[ "${1:-}" == "--clean" ]]; then
     for shim in "${commands_dir}"/*.cmd.conf; do
         [[ -f "$shim" ]] || continue
         name="$(basename "${shim}" .cmd.conf)"
-        [[ "$name" == "setup" ]] && continue
         rm -f "${commands_dir}/${name}"
     done
     echo "cleaned: the build output is gone"
@@ -80,12 +79,6 @@ linked=0
 for shim in "${commands_dir}"/*.cmd.conf; do
     [[ -f "$shim" ]] || continue
     name="$(basename "${shim}" .cmd.conf)"
-
-    # The setup command is this one, and it does the work itself —
-    # it is the thing that builds the client, so it cannot be a link
-    # to it.
-    [[ "$name" == "setup" ]] && continue
-
     ln -sf "$binary" "${commands_dir}/${name}"
     echo "          ${commands_dir}/${name}"
     linked=$((linked + 1))
