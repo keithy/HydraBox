@@ -51,15 +51,35 @@ and the binary reads it:
 result.vhost = envOr("CLOUDFLARE__VHOST", "")
 ```
 
-**The names are the estate's scheme: `APP__FIELD`.** The app is the
-tool, and the field is the option's name — `CLOUDFLARE__ZONE` is the
-zone, `CLOUDFLARE__VHOST` is the vhost, and `CLOUDFLARE__API_KEY` is
-the credential. The credential has been in the scheme all along; the
-options now are too.
+**The names are the estate's scheme: `OPTION__APP__FIELD`.** The app
+is the tool, and the field is the option's name — `CLOUDFLARE__ZONE`
+is the zone, `CLOUDFLARE__VHOST` is the vhost, and
+`CLOUDFLARE__API_KEY` is the credential.
 
 The scheme comes from the Tactical Tools vault, where it is spelled
 out in `TTVault >> funcNormalizeOn:` and exercised in
 `TTVaultExamples`.
+
+**The option is the domain.** One estate serves several clients, and
+`DOMAIN` says which one this is. The reader looks in the domain's
+namespace first, and in the default one after that:
+
+```
+DOMAIN=ANGELIC
+
+ANGELIC__CLOUDFLARE__API_KEY     ← the domain's
+DEFAULT__CLOUDFLARE__API_KEY     ← the default's
+```
+
+So a setting that is the same for every client lives in the default
+namespace, and one that differs lives in the client's. The default
+namespace is not the bare name: the vault's convention is that an
+unqualified key belongs to the `default` option, and spelled out is
+better than implied.
+
+**The framework's own flags are not in the scheme.** `CONFIRM`,
+`DRYRUN` and `VERBOSE` are the framework's variables and it exports
+them as they are, so they are read by their plain name.
 
 The framework's own flags — `CONFIRM`, `DRYRUN`, `VERBOSE` — are
 already exported by the framework, and the binary reads those too.
