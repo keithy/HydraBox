@@ -18,6 +18,8 @@ mutagen = "latest"
 # Shell tooling for the build scripts.
 "github:TekWizely/bash-tpl" = "latest"
 jq = "latest"
+# The Cloudflare client, in the cloudflare-tool sub-suite.
+nim = "latest"
 
 [env]
 # The path is spelled out rather than taken from ANGELBOX_SECRETS,

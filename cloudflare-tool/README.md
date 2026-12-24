@@ -1,0 +1,139 @@
+# cloudflare-tool
+
+The Cloudflare side of HydraBox: the DNS, and the proxy that puts a
+name in front of the Hydra box.
+
+## The client
+
+The API client is written in **Nim**, and it is compiled to a single
+binary with no runtime. It uses only the standard library:
+
+| | |
+|---|---|
+| `std/json` | the API's bodies |
+| `std/httpclient` | the requests |
+| `std/options` | the optional fields |
+
+There is no dependency to keep current, and there is nothing to
+install but a compiler.
+
+## The commands
+
+```
+hb cloudflare dns-list       the records in the zone
+hb cloudflare dns-set        change one record
+hb cloudflare reverse-proxy  put a name in front of the box
+hb cloudflare setup          build the client
+```
+
+`reverse-proxy` reads the box's address from the box's own
+`box.ssh_config`, so the record is never stale — the address changes
+every time the box is reified, and the record has to follow it.
+
+```bash
+hb cloudflare reverse-proxy --vhost=hydra.angelic.cloud
+```
+
+## The credential
+
+```
+CLOUDFLARE__API_KEY
+CLOUDFLARE__ACCOUNT_ID
+```
+
+Both come from the estate's secrets file,
+`~/realm/home.lab/secrets/angelbox.sops.json`, which mise loads. The
+client reads them from the environment and never from a file.
+
+## The zone is a mail zone
+
+`angelic.cloud` carries three MX records, an SPF record and a DKIM
+key. They are the estate's.
+
+**The client only ever writes the one record it is given.** It creates
+it if it is not there, and updates it if it is. It never rewrites the
+zone.
+
+## Building
+
+```bash
+hb cloudflare setup
+```
+
+That compiles the client and links it into `~/.local/bin`.
+
+The build needs SSL. Without it, `std/httpclient` refuses to connect
+over TLS:
+
+```
+Error: unhandled exception: SSL support is not available. Cannot
+connect over SSL. Compile with -d:ssl to enable.
+```
+
+The define is in the source (`{.define: ssl.}` in `src/api.nim`), so it
+does not matter how the binary is compiled — nimble's own build, the
+nimble's `build` task, or a bare `nim c` all work.
+
+## The tests
+
+```bash
+cd cloudflare-tool && nimble test
+```
+
+They cover the parts that need no network: the JSON parsing, the
+record's shape, and the decisions about what to write. The calls out
+to the API are tested against the real zone, once, by hand.
+
+## The layout
+
+```
+cloudflare-tool/
+├── cloudflare_tool.nimble
+├── cloudflare-tool.conf
+├── commands/
+│   ├── dns-list.cmd.sh
+│   ├── dns-set.cmd.sh
+│   ├── reverse-proxy.cmd.sh
+│   └── setup.cmd.sh
+├── lib/
+│   └── cloudflare.sh
+├── src/
+│   ├── api.nim          the API client
+│   ├── cli.nim          the command line
+│   ├── cloudflare_tool.nim  the package's entry point
+│   ├── dns.nim          the record operations
+│   └── proxy.nim        the reverse proxy
+└── tests/
+    └── tests.nim
+```
+
+**The nimble is named `cloudflare_tool`, not `cloudflare-tool`.** Nimble
+will not accept a hyphen in a package name, and it derives the package
+name from the file's name.
+
+**The package's entry point is `src/cloudflare_tool.nim`, not
+`src/cli.nim`.** Nimble compiles the module named after the package, so
+`src/cloudflare_tool.nim` is a shim over `src/cli.nim`. The `build` task
+compiles `cli.nim` directly, and the two produce the same binary.
+
+## A note on Nim's `case`
+
+Nim's `case` matches the whole string. A pattern of `"--vhost="` matches
+only an option with no value — so the option's value has to be stripped
+before the case, not inside it:
+
+```nim
+var flag = arg
+var value = ""
+
+let eq = arg.find('=')
+if eq >= 0:
+  flag = arg[0 ..< eq]
+  value = arg[eq + 1 .. ^1]
+
+case flag
+of "--vhost": result.vhost = value
+```
+
+This is the sort of thing that compiles, runs, and silently does the
+wrong thing.

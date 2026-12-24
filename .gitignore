@@ -75,3 +75,12 @@ mise.local.toml
 
 # Probe mirror dir, generated in a box dir by `angel probe`
 (probed)
+
+# The Cloudflare client's build output.
+#
+# The client is a Nim binary, and it is built from the source beside
+# it. The binary is not committed: it is built by 'hb cloudflare
+# setup', and it is a build artefact.
+cloudflare-tool/bin/
+cloudflare-tool/build/
+cloudflare-tool/buildtests/
