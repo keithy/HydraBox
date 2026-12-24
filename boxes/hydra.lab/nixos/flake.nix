@@ -25,19 +25,40 @@
       ...
     }:
     {
+      # The host: a Hydra CI server.
+      #
+      # Three layers, in the order they are named: the disk, the box
+      # underneath, and the Hydra services on it.
       nixosConfigurations.hydra = nixpkgs.lib.nixosSystem {
         system = "x86_64-linux";
         modules = [
           disko.nixosModules.disko
-          # The disk, the box, and the Hydra services on it.
           ./disko.nix
           ./configuration.box.nix
           ./configuration.hydra.nix
         ];
       };
 
-      # The host, as a package, for the boxes that want to build it.
+      # The host, as a Kubernetes node as well.
+      #
+      # The same host, with the Kubernetes layer added. It is opt-in:
+      # the box names the output it wants, in its meta, and this is
+      # the one that has Kubernetes in it.
+      nixosConfigurations.hydra-k8s = nixpkgs.lib.nixosSystem {
+        system = "x86_64-linux";
+        modules = [
+          disko.nixosModules.disko
+          ./disko.nix
+          ./configuration.box.nix
+          ./configuration.hydra.nix
+          ./configuration.k8s.nix
+        ];
+      };
+
+      # The hosts, as packages, for the boxes that want to build them.
       packages.x86_64-linux.hydra =
         self.nixosConfigurations.hydra.config.system.build.toplevel;
+      packages.x86_64-linux.hydra-k8s =
+        self.nixosConfigurations.hydra-k8s.config.system.build.toplevel;
     };
 }

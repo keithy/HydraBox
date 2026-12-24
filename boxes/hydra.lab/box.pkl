@@ -84,5 +84,12 @@ meta = new Dynamic {
     // variations — and this says which one this box is. It is the
     // output the conversion installs: nixos-anywhere is given the
     // flake and this name, and installs that configuration.
+    //
+    // The flake offers two:
+    //
+    //   hydra       the Hydra CI server, and nothing else
+    //   hydra-k8s   the same, with the Kubernetes layer as well
+    //
+    // So the Kubernetes layer is opt-in, and this is the switch.
     nixosOutput = "hydra"
 }
