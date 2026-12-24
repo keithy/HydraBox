@@ -21,7 +21,7 @@ proc main*() =
   let vhostName = envOr("CLOUDFLARE__VHOST", "")
   let origin = envOr("CLOUDFLARE__ORIGIN", "")
   let off = isTrue("CLOUDFLARE__OFF")
-  let confirm = isFlag("CONFIRM")
+  let confirm = isTrue("CONFIRM")
 
   if vhostName.len == 0:
     raise newException(CloudflareError, "--vhost is required")

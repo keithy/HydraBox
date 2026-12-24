@@ -14,30 +14,13 @@
 ## nothing.
 
 import std/[os, strutils]
-import ./environment
 
 proc envOr*(name: string, fallback: string): string =
-  ## A setting, from the domain's namespace or the default one.
-  ##
-  ## The name is the bare `APP__FIELD`. See the environment reader for
-  ## the scheme.
-  let value = envOption(name)
+  ## An environment variable, or a fallback if it is not set.
+  let value = getEnv(name)
   if value.len > 0: value else: fallback
 
 proc isTrue*(name: string): bool =
-  ## Whether a setting is true.
-  let value = envOption(name).toLowerAscii()
-  value == "true" or value == "1" or value == "yes"
-
-proc isFlag*(name: string): bool =
-  ## Whether the framework's own flag is set.
-  ##
-  ## The framework's flags are not in the scheme. They are the
-  ## framework's own variables — CONFIRM, DRYRUN, VERBOSE — and it
-  ## exports them as they are, because they are its business and not
-  ## the tool's configuration.
-  ##
-  ## So they are read by their plain name, and the scheme is not
-  ## applied to them.
+  ## Whether an environment variable is set to something true.
   let value = getEnv(name).toLowerAscii()
   value == "true" or value == "1" or value == "yes"

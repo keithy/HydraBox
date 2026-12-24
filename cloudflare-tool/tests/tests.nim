@@ -11,61 +11,7 @@ import ../src/api
 import ../src/dns
 
 import ../src/cmdopts
-import ../src/environment
 
-suite "the domain":
-  test "no domain means the default namespace":
-    delEnv("DOMAIN")
-    putEnv("DEFAULT__CLOUDFLARE__API_KEY", "the-default")
-    defer: delEnv("DEFAULT__CLOUDFLARE__API_KEY")
-
-    check envOption("CLOUDFLARE__API_KEY") == "the-default"
-
-  test "the domain's namespace wins":
-    putEnv("DOMAIN", "ANGELIC")
-    putEnv("ANGELIC__CLOUDFLARE__API_KEY", "angelic")
-    putEnv("DEFAULT__CLOUDFLARE__API_KEY", "the-default")
-    defer:
-      delEnv("DOMAIN")
-      delEnv("ANGELIC__CLOUDFLARE__API_KEY")
-      delEnv("DEFAULT__CLOUDFLARE__API_KEY")
-
-    check envOption("CLOUDFLARE__API_KEY") == "angelic"
-
-  test "the default namespace is the fallback":
-    # A domain that has nothing of its own falls back to the default,
-    # so a setting that is the same for every client lives in one
-    # place.
-    putEnv("DOMAIN", "ANGELIC")
-    putEnv("DEFAULT__CLOUDFLARE__API_KEY", "the-default")
-    defer:
-      delEnv("DOMAIN")
-      delEnv("DEFAULT__CLOUDFLARE__API_KEY")
-
-    check envOption("CLOUDFLARE__API_KEY") == "the-default"
-
-  test "a name that is not there is empty":
-    putEnv("DOMAIN", "ANGELIC")
-    defer: delEnv("DOMAIN")
-
-    check envOption("NO_SUCH_SETTING") == ""
-
-  test "the domain is uppercased":
-    # The names are upper case in the environment, and a domain that
-    # is not would not match them.
-    putEnv("DOMAIN", "angelic")
-    putEnv("ANGELIC__CLOUDFLARE__API_KEY", "angelic")
-    defer:
-      delEnv("DOMAIN")
-      delEnv("ANGELIC__CLOUDFLARE__API_KEY")
-
-    check envOption("CLOUDFLARE__API_KEY") == "angelic"
-
-  test "the domain is read from the environment":
-    putEnv("DOMAIN", "ANGELIC")
-    defer: delEnv("DOMAIN")
-
-    check domain() == "ANGELIC"
 
 suite "the vhost":
   test "the zone is the last two labels":
@@ -97,49 +43,38 @@ suite "the marshalled options":
     # The shim marshals the options into the environment, and the
     # binary reads them by name. So a variable in the environment is
     # the option.
-    putEnv("DEFAULT__CLOUDFLARE__VHOST", "hydra.angelic.cloud")
-    defer: delEnv("DEFAULT__CLOUDFLARE__VHOST")
+    putEnv("CLOUDFLARE__VHOST", "hydra.angelic.cloud")
+    defer: delEnv("CLOUDFLARE__VHOST")
 
     check envOr("CLOUDFLARE__VHOST", "") == "hydra.angelic.cloud"
 
   test "a value that is not there falls back":
-    delEnv("DEFAULT__CLOUDFLARE__VHOST")
+    delEnv("CLOUDFLARE__VHOST")
     check envOr("CLOUDFLARE__VHOST", "the fallback") == "the fallback"
 
   test "a boolean is read from the environment":
-    putEnv("DEFAULT__CLOUDFLARE__PROXIED", "true")
-    defer: delEnv("DEFAULT__CLOUDFLARE__PROXIED")
+    putEnv("CLOUDFLARE__PROXIED", "true")
+    defer: delEnv("CLOUDFLARE__PROXIED")
 
     check isTrue("CLOUDFLARE__PROXIED")
 
   test "a boolean that is not set is false":
-    delEnv("DEFAULT__CLOUDFLARE__PROXIED")
+    delEnv("CLOUDFLARE__PROXIED")
     check not isTrue("CLOUDFLARE__PROXIED")
 
   test "a boolean is true whatever it is written as":
     for value in ["true", "TRUE", "1", "yes"]:
-      putEnv("DEFAULT__CLOUDFLARE__PROXIED", value)
+      putEnv("CLOUDFLARE__PROXIED", value)
       check isTrue("CLOUDFLARE__PROXIED")
-    defer: delEnv("DEFAULT__CLOUDFLARE__PROXIED")
+    defer: delEnv("CLOUDFLARE__PROXIED")
 
   test "the framework's own flags are read from the environment":
     # CONFIRM is the framework's own variable, and it is exported, so
     # the binary sees it without the shim passing it on.
-    #
-    # It is not in the scheme: the framework's flags are its own
-    # business, and it exports them as they are.
     putEnv("CONFIRM", "true")
     defer: delEnv("CONFIRM")
 
-    check isFlag("CONFIRM")
-
-  test "the framework's flags are not read from a namespace":
-    # A flag named DEFAULT__CONFIRM is not the framework's flag, and
-    # the scheme does not reach it.
-    putEnv("DEFAULT__CONFIRM", "true")
-    defer: delEnv("DEFAULT__CONFIRM")
-
-    check not isFlag("CONFIRM")
+    check isTrue("CONFIRM")
 
 suite "the records in a zone":
   let zoneRecords = @[

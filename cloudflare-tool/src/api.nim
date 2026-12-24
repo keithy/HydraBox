@@ -17,8 +17,7 @@
 # cannot reach the API is not much of a client.
 {.define: ssl.}
 
-import std/[json, httpclient, options, strutils]
-import ./environment
+import std/[json, httpclient, os, options, strutils]
 
 const
   ApiRoot* = "https://api.cloudflare.com/client/v4"
@@ -63,13 +62,12 @@ proc credentialsFromEnv*(): Credentials =
   ## Fails when either is missing, because a call without a key would
   ## be an unauthenticated call and would return a list of zones rather
   ## than an error.
-  let apiKey = envOption("CLOUDFLARE__API_KEY")
-  let accountId = envOption("CLOUDFLARE__ACCOUNT_ID")
+  let apiKey = getEnv("CLOUDFLARE__API_KEY")
+  let accountId = getEnv("CLOUDFLARE__ACCOUNT_ID")
 
   if apiKey.len == 0:
     raise newException(CloudflareError,
-      "no CLOUDFLARE__API_KEY — it comes from the estate's secrets file," &
-      " in the domain's namespace or the default one")
+      "CLOUDFLARE__API_KEY is not set — it comes from the estate's secrets file")
   if accountId.len == 0:
     raise newException(CloudflareError,
       "CLOUDFLARE__ACCOUNT_ID is not set — it comes from the estate's secrets file")

@@ -18,7 +18,7 @@ proc main*() =
   let content = envOr("CLOUDFLARE__CONTENT", "")
   let recordType = envOr("CLOUDFLARE__TYPE", "A")
   let proxied = isTrue("CLOUDFLARE__PROXIED")
-  let confirm = isFlag("CONFIRM")
+  let confirm = isTrue("CONFIRM")
 
   if zoneName.len == 0:
     raise newException(CloudflareError,
