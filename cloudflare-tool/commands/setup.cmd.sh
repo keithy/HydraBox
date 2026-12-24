@@ -1,74 +1,46 @@
 #!/usr/bin/env bash
 # `hb cloudflare setup` — build the client.
 #
-# The client is a Nim binary, and it has to be built before it can be
-# used. This builds it and links it into ~/.local/bin, so that the
-# commands find it wherever hb is run from.
+# The client is a Nim binary, and it does the work. This file is the
+# command's shell: it takes the metadata the dispatcher fetched from
+# the binary, and runs the binary.
 #
-# The build needs a Nim toolchain, and it needs SSL: without it,
-# std/httpclient refuses to connect over TLS, and the whole client is
-# TLS. The define is in the source, so it does not matter how the
-# binary is compiled.
+# The description and the usage are not written here. They come from
+# the binary, next to the code that implements the command, so there
+# is one copy of them and it cannot drift.
 
 me "$BASH_SOURCE" #tradition
 
-s_description="build the cloudflare client"
-s_usage=\
+# The client.
+CLOUDFLARE_TOOL="${CLOUDFLARE_TOOL:-${my_dir}/../bin/cloudflare_tool}"
+if [[ ! -x "${CLOUDFLARE_TOOL}" ]]; then
+    CLOUDFLARE_TOOL="$(command -v cloudflare_tool 2>/dev/null || true)"
+fi
+
+# The metadata: the binary's own description and usage for this
+# command. The dispatcher fetched the whole suite's, and left them in
+# the framework's shell; this is the fallback for when it did not.
+if [[ -z "${s_description_setup:-}" ]] && [[ -n "${CLOUDFLARE_TOOL}" ]]; then
+    eval "$("${CLOUDFLARE_TOOL}" metadata setup 2>/dev/null)"
+fi
+
+s_description="${s_description_setup:-build the client.}"
+s_usage="${s_usage_setup:-}"
+
+if $METADATAONLY; then
+    # The usage block is assembled here rather than in the binary,
+    # because the binary cannot know the framework's breadcrumbs.
+    s_usage="
+$breadcrumbs                    ; the command
+$(printf '%s' "$s_usage" | sed "s|^|$breadcrumbs |")
 "
-$breadcrumbs              ; build the client
-$breadcrumbs --clean      ; remove the build output
-"
+    return
+fi
 
-$METADATAONLY && return
-
-# shellcheck source=../lib/cloudflare.sh
-source "${my_dir}/../lib/cloudflare.sh"
-
-tool_dir="$(cd "${my_dir}/.." && pwd)"
-
-if ! command -v nim &>/dev/null && ! command -v nimble &>/dev/null; then
-    echo "error: nim is not on the PATH" >&2
-    echo "  the toolchain is in mise: add 'nim = \"latest\"' to the tool's mise config" >&2
+if [[ -z "${CLOUDFLARE_TOOL}" ]]; then
+    echo "error: the cloudflare client is not built" >&2
+    echo "  run 'hb cloudflare setup' to build it" >&2
     exit 1
 fi
 
-if [[ "${1:-}" == "--clean" ]]; then
-    rm -rf "${tool_dir}/build" "${tool_dir}/buildtests"
-    rm -f "${tool_dir}/bin/cloudflare_tool"
-    echo "cleaned: the build output is gone"
-    exit 0
-fi
-
-echo
-echo "setup:   building the client"
-
-cd "$tool_dir" || exit 1
-
-if command -v nimble &>/dev/null; then
-    nimble build || {
-        echo "error: the client did not build" >&2
-        exit 1
-    }
-else
-    nim c -d:ssl -d:release --nimcache:build -o:bin/cloudflare_tool src/cli.nim || {
-        echo "error: the client did not build" >&2
-        exit 1
-    }
-fi
-
-if [[ ! -x "${tool_dir}/bin/cloudflare_tool" ]]; then
-    echo "error: the client was not built" >&2
-    exit 1
-fi
-
-# Link it into the PATH, so that an installed copy is found.
-link_dir="${HOME}/.local/bin"
-if mkdir -p "$link_dir" 2>/dev/null; then
-    ln -sf "${tool_dir}/bin/cloudflare_tool" "${link_dir}/cloudflare_tool"
-    echo
-    echo "setup:   linked into ${link_dir}/cloudflare_tool"
-fi
-
-echo
-echo "setup:   the client is built."
-echo "         'hb cloudflare dns-list' will read the zone."
+exec "${CLOUDFLARE_TOOL}" setup "$@"

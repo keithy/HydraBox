@@ -26,6 +26,22 @@ hb cloudflare reverse-proxy  put a name in front of the box
 hb cloudflare setup          build the client
 ```
 
+**The descriptions come from the binary.** The framework's listing
+pass sources each command file and reads the variables it set — and
+the command files ask the binary for theirs, so the description and
+the usage sit next to the code that implements them and cannot drift.
+
+The mechanism is an `eval` of what the binary prints:
+
+```bash
+eval "$("${CLOUDFLARE_TOOL}" metadata 2>/dev/null)"
+```
+
+The binary prints shell assignments, and the framework's shell
+evaluates them. That is the whole of the contract between the two.
+See `../PLAN-nim-cli.md` for why the framework's contract cannot be
+met by a Nim process directly.
+
 `reverse-proxy` reads the box's address from the box's own
 `box.ssh_config`, so the record is never stale — the address changes
 every time the box is reified, and the record has to follow it.
@@ -91,7 +107,7 @@ cloudflare-tool/
 ├── cloudflare_tool.nimble
 ├── cloudflare-tool.conf
 ├── commands/
-│   ├── dns-list.cmd.sh
+│   ├── dns-list.cmd.sh        one stub per command
 │   ├── dns-set.cmd.sh
 │   ├── reverse-proxy.cmd.sh
 │   └── setup.cmd.sh
@@ -115,6 +131,11 @@ name from the file's name.
 `src/cli.nim`.** Nimble compiles the module named after the package, so
 `src/cloudflare_tool.nim` is a shim over `src/cli.nim`. The `build` task
 compiles `cli.nim` directly, and the two produce the same binary.
+
+**The command files are stubs.** Each one takes its metadata from the
+framework's shell — which the dispatcher filled in from the binary —
+and runs the binary with its own name. There is no logic in them but
+the metadata and the exec.
 
 ## A note on Nim's `case`
 

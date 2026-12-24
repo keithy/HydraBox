@@ -1,47 +1,46 @@
 #!/usr/bin/env bash
 # `hb cloudflare dns-list` — the records in the zone.
 #
-# Every record, and whether it is proxied. The zone carries the mail
-# records as well as the web ones, and they are listed too — they are
-# the estate's, and the point of listing them is so that a reader can
-# see that they are there and are not being touched.
+# The client is a Nim binary, and it does the work. This file is the
+# command's shell: it takes the metadata the dispatcher fetched from
+# the binary, and runs the binary.
 #
-# Usage:
-#   hb cloudflare dns-list
-#   hb cloudflare dns-list --zone=angelic.cloud
-#   hb cloudflare dns-list --json
+# The description and the usage are not written here. They come from
+# the binary, next to the code that implements the command, so there
+# is one copy of them and it cannot drift.
 
 me "$BASH_SOURCE" #tradition
 
-s_description="list the DNS records in the zone"
-s_usage=\
+# The client.
+CLOUDFLARE_TOOL="${CLOUDFLARE_TOOL:-${my_dir}/../bin/cloudflare_tool}"
+if [[ ! -x "${CLOUDFLARE_TOOL}" ]]; then
+    CLOUDFLARE_TOOL="$(command -v cloudflare_tool 2>/dev/null || true)"
+fi
+
+# The metadata: the binary's own description and usage for this
+# command. The dispatcher fetched the whole suite's, and left them in
+# the framework's shell; this is the fallback for when it did not.
+if [[ -z "${s_description_dns_list:-}" ]] && [[ -n "${CLOUDFLARE_TOOL}" ]]; then
+    eval "$("${CLOUDFLARE_TOOL}" metadata dns-list 2>/dev/null)"
+fi
+
+s_description="${s_description_dns_list:-the records in the zone.}"
+s_usage="${s_usage_dns_list:-}"
+
+if $METADATAONLY; then
+    # The usage block is assembled here rather than in the binary,
+    # because the binary cannot know the framework's breadcrumbs.
+    s_usage="
+$breadcrumbs                    ; the command
+$(printf '%s' "$s_usage" | sed "s|^|$breadcrumbs |")
 "
-$breadcrumbs                   ; list the records
-$breadcrumbs --zone=<name>     ; list the records in this zone
-$breadcrumbs --json            ; the records as JSON
-"
+    return
+fi
 
-$METADATAONLY && return
+if [[ -z "${CLOUDFLARE_TOOL}" ]]; then
+    echo "error: the cloudflare client is not built" >&2
+    echo "  run 'hb cloudflare setup' to build it" >&2
+    exit 1
+fi
 
-# shellcheck source=../lib/cloudflare.sh
-source "${my_dir}/../lib/cloudflare.sh"
-
-zone=""
-as_json=""
-while [[ $# -gt 0 ]]; do
-    case "$1" in
-        --zone=*) zone="${1#--zone=}" ;;
-        --json) as_json="--json" ;;
-        --confirm|-Y) ;;
-        --dry-run|-N) ;;
-        --help|-H|-?) ;;
-        -*) ;;
-    esac
-    shift
-done
-
-args=(dns-list)
-[[ -n "$zone" ]] && args+=("--zone=${zone}")
-[[ -n "$as_json" ]] && args+=("$as_json")
-
-cloudflare_run "${args[@]}"
+exec "${CLOUDFLARE_TOOL}" dns-list "$@"

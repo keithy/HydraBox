@@ -51,3 +51,39 @@ function cloudflare_run ()
 
     "$tool" "$@"
 }
+
+# The command's metadata, from the client.
+#
+# The client knows its own description and usage: they are next to the
+# code that implements the command, so they cannot drift away from it.
+#
+# What it prints is a set of shell assignments — s_description and
+# s_usage — and the framework's shell evaluates them. That is the
+# whole of the contract between the two: the shell asks, the binary
+# answers.
+#
+# The usage block is assembled here rather than in the binary, because
+# the binary cannot know the framework's breadcrumbs — the trail of
+# command names the framework keeps as it descends the tree. The
+# client supplies the options; the shell supplies the crumbs.
+function cloudflare_metadata ()
+{
+    local command="$1"
+    local tool
+    local meta
+
+    tool="$(cloudflare_tool)" || return 1
+
+    meta="$("$tool" metadata "$command" 2>/dev/null)" || return 1
+    [[ -z "$meta" ]] && return 1
+
+    eval "$meta"
+
+    # The usage block, with the breadcrumbs in it.
+    s_usage="
+$breadcrumbs                    ; the command
+$(printf '%s' "$s_usage" | sed "s|^|$breadcrumbs |")
+"
+
+    return 0
+}

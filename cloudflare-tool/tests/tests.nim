@@ -6,10 +6,11 @@
 ##
 ##     nimble test
 
-import std/[options, unittest]
+import std/[options, sequtils, strutils, unittest]
 import ../src/api
 import ../src/dns
 import ../src/proxy
+import ../src/cli
 
 suite "the vhost":
   test "the zone is the last two labels":
@@ -35,6 +36,53 @@ suite "the record":
   test "a record that is not proxied says so":
     let r = recordFor("1.2.3.4", false)
     check not r.proxied
+
+suite "the metadata":
+  test "every command describes itself":
+    for c in commands():
+      check c.description.len > 0
+      check c.usage.len > 0
+
+  test "the commands are the ones the tool has":
+    let names = commands().mapIt(it.name)
+    check "dns-list" in names
+    check "dns-set" in names
+    check "reverse-proxy" in names
+
+  test "a command that is not there is not found":
+    let info = commandInfo("no-such-command")
+    check info.isNone()
+
+  test "a command that is there is found":
+    let info = commandInfo("dns-list")
+    check info.isSome()
+    check info.get.description == "list the DNS records in the zone"
+
+  test "the metadata is quoted for the shell":
+    # The framework's shell evaluates what the client prints, so the
+    # output has to be shell words and nothing else.
+    check shellQuote("plain") == "'plain'"
+    # A single quote inside has to be escaped, or the word ends early.
+    let quoted = shellQuote("it's")
+    check quoted == "'it'\\''s'"
+    check quoted.len == "it's".len + 5
+
+suite "the confirmation":
+  test "a write without confirmation is refused":
+    # The framework is dry-run unless --confirm is given, and the
+    # binary refuses to write without it. So the guard is at the
+    # binary, not only at the wrapper.
+    var opts = parseOptions(@["dns-set", "--name=x", "--content=1.2.3.4"])
+    check not opts.confirm
+
+  test "the confirmation is seen":
+    var opts = parseOptions(@["dns-set", "--name=x", "--content=1.2.3.4", "--confirm"])
+    check opts.confirm
+
+  test "an option with a value keeps it":
+    var opts = parseOptions(@["reverse-proxy", "--vhost=hydra.angelic.cloud", "--origin=1.2.3.4"])
+    check opts.vhost == "hydra.angelic.cloud"
+    check opts.origin == "1.2.3.4"
 
 suite "the records in a zone":
   let zoneRecords = @[

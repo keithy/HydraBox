@@ -1,14 +1,22 @@
 ## The command line.
 ##
-## The binary the shell commands call. It does the work; the shell
-## commands parse the options and format the output.
+## The binary the shell wrappers call. It does the work; the wrappers
+## parse the framework's flags and format the framework's output.
 ##
+##   cloudflare metadata <command>       the command's description, as
+##                                       shell assignments
 ##   cloudflare dns-list
-##   cloudflare dns-set --name=hydra.angelic.cloud --content=1.2.3.4 [--proxied]
-##   cloudflare reverse-proxy --vhost=hydra.angelic.cloud --origin=1.2.3.4
-##   cloudflare reverse-proxy --vhost=hydra.angelic.cloud --off
+##   cloudflare dns-set --name=… --content=…
+##   cloudflare reverse-proxy --vhost=… --origin=…
+##   cloudflare reverse-proxy --vhost=… --off
+##
+## The metadata is a set of shell assignments, because that is what
+## the framework reads. The framework sources the wrapper, and the
+## wrapper evaluates what this prints — so the description and the
+## usage live here, next to the code that implements them, and cannot
+## drift away from it.
 
-import std/[json, os, options]
+import std/[json, os, options, strutils]
 import ./api
 import ./dns
 import ./proxy
@@ -24,6 +32,13 @@ type
     off*: bool
     json*: bool
     zone*: string
+    confirm*: bool
+
+  ## What a command says about itself.
+  CommandInfo* = object
+    name*: string
+    description*: string
+    usage*: string
 
 proc parseOptions*(args: seq[string]): Options =
   ## The options.
@@ -36,7 +51,8 @@ proc parseOptions*(args: seq[string]): Options =
     proxied: false,
     off: false,
     json: false,
-    zone: ""
+    zone: "",
+    confirm: false
   )
 
   # The value of an option is everything after the "=".
@@ -63,10 +79,96 @@ proc parseOptions*(args: seq[string]): Options =
     of "--proxied": result.proxied = true
     of "--off": result.off = true
     of "--json": result.json = true
+    of "--confirm": result.confirm = true
     else: discard
+
+proc commands*(): seq[CommandInfo] =
+  ## Every command, and what it says about itself.
+  ##
+  ## The description is here, next to the code that implements the
+  ## command, so it cannot drift away from it.
+  result = @[
+    CommandInfo(
+      name: "dns-list",
+      description: "list the DNS records in the zone",
+      usage: "--zone=<name>     ; list the records in this zone\n" &
+            "--json            ; the records as JSON"
+    ),
+    CommandInfo(
+      name: "dns-set",
+      description: "set one DNS record",
+      usage: "--name=<name> --content=<address>  ; set the record\n" &
+            "--name=<name> --content=<address> --proxied  ; set it, through Cloudflare\n" &
+            "--name=<name> --content=<address> --type=A   ; the record's type"
+    ),
+    CommandInfo(
+      name: "reverse-proxy",
+      description: "put a name in front of the box, through Cloudflare",
+      usage: "--vhost=<name>            ; point the name at the box\n" &
+            "--vhost=<name> --origin=<address>  ; point it at this address\n" &
+            "--vhost=<name> --off      ; take the name away"
+    ),
+    CommandInfo(
+      name: "setup",
+      description: "build the cloudflare client",
+      usage: "--clean      ; remove the build output"
+    )
+  ]
+
+proc commandInfo*(name: string): Option[CommandInfo] =
+  ## The command with this name, if there is one.
+  for c in commands():
+    if c.name == name:
+      return some(c)
+  none(CommandInfo)
+
+proc shellQuote*(s: string): string =
+  ## A string, quoted for the shell.
+  ##
+  ## Single quotes, with the single quotes inside escaped. The output
+  ## is what the framework's shell will evaluate, so it has to be a
+  ## shell word and nothing else.
+  "'" & s.replace("'", "'\\''") & "'"
+
+proc metadata*(name: string) =
+  ## The command's metadata, as shell assignments.
+  ##
+  ## The framework sources the wrapper, and the wrapper evaluates
+  ## this. So the output is `s_description=…` and `s_usage=…`, and
+  ## nothing else — the framework's shell reads it as variables.
+  let info = commandInfo(name)
+  if info.isNone:
+    raise newException(CloudflareError, "no such command: " & name)
+
+  echo "s_description=" & shellQuote(info.get.description)
+  echo "s_usage=" & shellQuote(info.get.usage)
+
+  # And with the command's name in the variable's name, so that a
+  # command file can pick it out of the suite's set.
+  let suffix = info.get.name.replace("-", "_")
+  echo "s_description_" & suffix & "=" & shellQuote(info.get.description)
+  echo "s_usage_" & suffix & "=" & shellQuote(info.get.usage)
+
+proc suiteMetadata*() =
+  ## The suite's metadata, as shell assignments.
+  ##
+  ## The dispatcher is the only file the framework sources, so the
+  ## suite's commands are described here, all in one go.
+  ##
+  ## Each command's description and usage is a variable with the
+  ## command's name on it, and the framework's shell evaluates them
+  ## all at once.
+  for c in commands():
+    # The variable's name has the command's name in it, with the
+    # dashes turned into underscores, so that the shell can write it
+    # without quoting.
+    let name = c.name.replace("-", "_")
+    echo "s_description_" & name & "=" & shellQuote(c.description)
+    echo "s_usage_" & name & "=" & shellQuote(c.usage)
 
 proc usage*() =
   echo """usage:
+  cloudflare metadata <command>
   cloudflare dns-list [--zone=<name>]
   cloudflare dns-set --name=<name> --content=<address> [--type=A] [--proxied]
   cloudflare reverse-proxy --vhost=<name> --origin=<address> [--proxied]
@@ -106,6 +208,11 @@ proc cmdDnsSet*(c: Credentials, opts: Options) =
     raise newException(CloudflareError, "--name is required")
   if opts.content.len == 0:
     raise newException(CloudflareError, "--content is required")
+  if not opts.confirm:
+    # The framework is dry-run unless --confirm is given, and the
+    # wrapper passes it on. Without it nothing is written.
+    raise newException(CloudflareError,
+      "this would write to the zone — pass --confirm to do it")
 
   let zone = zones(c, "angelic.cloud")
   let record = setDnsRecord(c, zone.id, RecordSpec(
@@ -126,6 +233,9 @@ proc cmdReverseProxy*(c: Credentials, opts: Options) =
   let v = vhost(opts.vhost)
 
   if opts.off:
+    if not opts.confirm:
+      raise newException(CloudflareError,
+        "this would remove the record — pass --confirm to do it")
     let removed = remove(c, v)
     if removed.isNone:
       echo "off:  there is no record for " & v.name
@@ -135,6 +245,10 @@ proc cmdReverseProxy*(c: Credentials, opts: Options) =
 
   if opts.origin.len == 0:
     raise newException(CloudflareError, "--origin is required")
+
+  if not opts.confirm:
+    raise newException(CloudflareError,
+      "this would write to the zone — pass --confirm to do it")
 
   let record = apply(c, ProxySpec(vhost: v, origin: opts.origin, proxied: true))
   echo "proxy: " & record.recordType & "  " & record.name & "  -> " &
@@ -147,6 +261,18 @@ proc main*() =
     return
 
   let command = args[0]
+
+  # The metadata is answered without the credential: it is asked for
+  # by the framework's listing pass, which does not have one, and it
+  # does not need one.
+  if command == "metadata":
+    if args.len < 2:
+      # No command named: the whole suite.
+      suiteMetadata()
+      return
+    metadata(args[1])
+    return
+
   let opts = parseOptions(args[1 .. ^1])
 
   try:
