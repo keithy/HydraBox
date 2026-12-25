@@ -20,7 +20,7 @@
 
 {
   "AccountTag": "<% ${CLOUDFLARE__ACCOUNT_ID:-} %>",
-  "TunnelID": "<% ${CLOUDFLARE__TUNNEL_ID:-} %>",
-  "TunnelName": "<% ${CLOUDFLARE__TUNNEL_NAME:-hydra} %>",
-  "TunnelSecret": "<% ${CLOUDFLARE__TUNNEL_TOKEN:-} %>"
+  "TunnelID": "<% ${HYDRA__CLOUDFLARE__TUNNEL_ID:-} %>",
+  "TunnelName": "<% ${HYDRA__CLOUDFLARE__TUNNEL_NAME:-hydra} %>",
+  "TunnelSecret": "<% ${HYDRA__CLOUDFLARE__TUNNEL_TOKEN:-} %>"
 }

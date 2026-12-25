@@ -35,7 +35,7 @@
 let
   # The hostname the tunnel answers on. It is this machine's, and it
   # is cooked in from the environment — the local mise configuration.
-  hostname = "<% ${CLOUDFLARE__TUNNEL_HOSTNAME:-} %>";
+  hostname = "<% ${HYDRA__CLOUDFLARE__TUNNEL_HOSTNAME:-} %>";
 
   # A tunnel with no hostname has no ingress rule to match, and an
   # empty key is not one. So the layer refuses to be built without
@@ -50,7 +50,7 @@ in
   # --- the tunnel -------------------------------------------------------
 
   config = lib.mkIf enabled {
-    services.cloudflared.tunnels."<% ${CLOUDFLARE__TUNNEL_NAME:-hydra} %>" = {
+    services.cloudflared.tunnels."<% ${HYDRA__CLOUDFLARE__TUNNEL_NAME:-hydra} %>" = {
       # The credentials, cooked.
       #
       # The path is the one the box's tree puts them at, and the tree

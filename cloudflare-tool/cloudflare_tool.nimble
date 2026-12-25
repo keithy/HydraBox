@@ -23,7 +23,7 @@ binDir        = "bin"
 # a module name cannot carry a hyphen. The setup command links each
 # binary beside its shim under the name the framework looks for,
 # which is hyphenated.
-bin           = @["dns_list", "dns_set", "reverse_proxy"]
+bin           = @["dns_list", "dns_set", "reverse_proxy", "tunnel"]
 
 
 requires "nim >= 2.0.0"
@@ -38,6 +38,7 @@ task build, "build the binaries":
   exec "nim c -d:ssl -d:release --nimcache:build -o:bin/dns_list src/dns_list.nim"
   exec "nim c -d:ssl -d:release --nimcache:build -o:bin/dns_set src/dns_set.nim"
   exec "nim c -d:ssl -d:release --nimcache:build -o:bin/reverse_proxy src/reverse_proxy.nim"
+  exec "nim c -d:ssl -d:release --nimcache:build -o:bin/tunnel src/tunnel_cmd.nim"
 
 task test, "run the tests":
   exec "nim c -r --hints:off --nimcache:buildtests -o:bin/cloudflare-test tests/tests.nim"
@@ -48,4 +49,5 @@ task clean, "remove the build output":
   rmFile "bin/dns_list"
   rmFile "bin/dns_set"
   rmFile "bin/reverse_proxy"
+  rmFile "bin/tunnel"
   rmFile "bin/cloudflare-test"

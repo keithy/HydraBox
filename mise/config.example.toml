@@ -29,6 +29,6 @@
 # These are this machine's, not the box's, so they are here and not in
 # the box's model. A box holds what the box is.
 #
-# CLOUDFLARE__TUNNEL_NAME = "hydra"
-# CLOUDFLARE__TUNNEL_ID = "the-tunnel's-id"
-# CLOUDFLARE__TUNNEL_HOSTNAME = "hydra.your-domain.com"
+# HYDRA__CLOUDFLARE__TUNNEL_NAME = "hydra"
+# HYDRA__CLOUDFLARE__TUNNEL_ID = "the-tunnel's-id"
+# HYDRA__CLOUDFLARE__TUNNEL_HOSTNAME = "hydra.your-domain.com"

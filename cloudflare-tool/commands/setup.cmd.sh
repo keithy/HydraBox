@@ -31,7 +31,8 @@ commands_dir="${tool_dir}/commands"
 if [[ "${1:-}" == "--clean" ]]; then
     rm -rf "${tool_dir}/build" "${tool_dir}/buildtests"
     rm -f "${tool_dir}"/bin/dns_list "${tool_dir}"/bin/dns_set \
-          "${tool_dir}"/bin/reverse_proxy "${tool_dir}/bin/cloudflare-test"
+          "${tool_dir}"/bin/reverse_proxy "${tool_dir}"/bin/tunnel \
+          "${tool_dir}/bin/cloudflare-test"
     for shim in "${commands_dir}"/*.cmd.conf; do
         [[ -f "$shim" ]] || continue
         name="$(basename "${shim}" .cmd.conf)"
@@ -61,7 +62,7 @@ else
     # Without nimble, each command is compiled on its own. The names
     # are underscored, because a Nim module name cannot carry a
     # hyphen.
-    for module in dns_list dns_set reverse_proxy; do
+    for module in dns_list dns_set reverse_proxy tunnel; do
         nim c -d:ssl -d:release --nimcache:build \
             -o:"${tool_dir}/bin/${module}" "src/${module}.nim" || {
             echo "error: the client did not build" >&2

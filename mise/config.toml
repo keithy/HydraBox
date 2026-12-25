@@ -29,7 +29,7 @@ nim = "latest"
 #
 # These are this machine's, not the box's, so they are here and not in
 # the box's model. A box holds what the box is.
-# CLOUDFLARE__TUNNEL_NAME = "hydra"
-# CLOUDFLARE__TUNNEL_ID = "REPLACE-WITH-THE-TUNNEL-ID"
-# CLOUDFLARE__TUNNEL_HOSTNAME = "hydra.angelic.cloud"
+# HYDRA__CLOUDFLARE__TUNNEL_NAME = "hydra"
+# HYDRA__CLOUDFLARE__TUNNEL_ID = "REPLACE-WITH-THE-TUNNEL-ID"
+# HYDRA__CLOUDFLARE__TUNNEL_HOSTNAME = "hydra.angelic.cloud"
 
