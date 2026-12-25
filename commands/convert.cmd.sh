@@ -19,8 +19,8 @@
 # configuration is the *host's*, not the project's — it says what the
 # host is, a Hydra CI server, and not what it builds.
 #
-# The whole host is a flake: nixos/flake.nix, with the disk in
-# the box's own disko.nix and the system in its two layers:
+# The whole host is a flake: etc/nixos/flake.nix in the box's tree,
+# with the disk in disko.nix and the system in its two layers:
 # configuration.box.nix and configuration.hydra.nix.
 #
 # Usage:
@@ -109,6 +109,10 @@ if [[ ! -f "${flake_dir}/flake.nix" ]]; then
     exit 1
 fi
 
+# The path of the flake within the tree, so the box's tree can be
+# unpacked and the flake found in it.
+flake_path="${config_path#ROOT/}"
+
 # Which host in the flake this box is. The flake may declare more
 # than one, and the box says which one it is.
 output="$(jq -r '.meta.nixosOutput // empty' "${box_dir}/.box.json" 2>/dev/null)"
@@ -126,6 +130,8 @@ if ! $CONFIRM; then
     echo "       disko writes the disk from ${flake_dir}/disko.nix"
     echo "       nixos-install installs ${flake_dir}/configuration.box.nix"
     echo "                          and ${flake_dir}/configuration.hydra.nix"
+    echo "       the box's tree is installed at /, so the configuration"
+    echo "       lands at /etc/nixos"
     echo "  3. the box reboots into it, and Hydra is running"
     exit 0
 fi
@@ -287,59 +293,37 @@ trap 'rm -f "$tarball" "$tarball.gz"' EXIT
 # rendered file is a build artefact of the conversion rather than
 # something lying about in the tree.
 cook_dir="$(mktemp -d -t hydrabox-cook.XXXXXX)"
-root_dir="$(mktemp -d -t hydrabox-root.XXXXXX)"
-trap 'rm -f "$tarball" "$tarball.gz"; rm -rf "$cook_dir" "$root_dir"' EXIT
+trap 'rm -f "$tarball" "$tarball.gz"; rm -rf "$cook_dir"' EXIT
 
-cp -R "$flake_dir/." "$cook_dir/"
+# The ROOT tree is the box's whole tree, and it is what becomes the
+# installed system's root: the host's configuration at /etc/nixos, and
+# the files Nix does not manage beside it.
+#
+# So it is one tree, and the flake is inside it. The conversion cooks
+# it, and the cooked tree is what crosses to the box.
+cp -R "${box_dir}/ROOT/." "$cook_dir/"
 
 # The box's own json is copied in too, because a template reads the
 # box's facts from it by relative path — the estate's own templates
 # do the same.
 cp "${box_dir}/.box.json" "$cook_dir/.box.json"
 
-# The ROOT tree is cooked as well. It is the tree that becomes the
-# installed system's root — the files the system needs that Nix does
-# not manage, like the tunnel's credentials.
+if ! (cd "$cook_dir" && find . -name "*-tmpl.*" -not -path "*/.git/*" -exec bash -c '
+            src="$1"
+            source <(bash-tpl "$src") > "${src/-tmpl./.}"
+        ' _ {} \;) 2>/dev/null; then
+    echo "error: the configuration did not cook" >&2
+    exit 1
+fi
+
+# The templates are removed once they are rendered. A template is a
+# source, not an artefact, and it has no business being on a system.
 #
-# It is only there when the box has one. A box without a ROOT tree
-# has nothing extra to install.
-if [[ -d "${box_dir}/ROOT" ]]; then
-    cp -R "${box_dir}/ROOT/." "$root_dir/"
-
-    # The box's json is there only so that a template can read the
-    # box's facts by relative path. It is removed before the tree
-    # crosses, because it is not a file of the system's root.
-    cp "${box_dir}/.box.json" "$root_dir/.box.json"
-fi
-
-# The ROOT tree rides inside the flake's tarball, under ROOT/. So it
-# is one crossing, and the tree that is installed carries it.
-if [[ -d "$root_dir" ]] && [[ -n "$(ls -A "$root_dir" 2>/dev/null)" ]]; then
-    mkdir -p "$cook_dir/ROOT"
-    cp -R "$root_dir/." "$cook_dir/ROOT/"
-fi
-
-for tree in "$cook_dir" "$root_dir"; do
-    [[ -d "$tree" ]] || continue
-
-    if ! (cd "$tree" && find . -name "*-tmpl.*" -not -path "*/.git/*" -exec bash -c '
-                src="$1"
-                source <(bash-tpl "$src") > "${src/-tmpl./.}"
-            ' _ {} \;) 2>/dev/null; then
-        echo "error: the configuration did not cook" >&2
-        exit 1
-    fi
-
-    # The templates are removed once they are rendered. A template is
-    # a source, not an artefact, and it has no business being at the
-    # root of a system.
-    #
-    # The README goes too: it says what the tree is for, and it is
-    # for the people who read it here.
-    find "$tree" -name "*-tmpl.*" -delete
-    find "$tree" -name "README.md" -delete
-    rm -f "$tree/.box.json"
-done
+# The README goes too: it says what the tree is for, and it is for
+# the people who read it here.
+find "$cook_dir" -name "*-tmpl.*" -delete
+find "$cook_dir" -name "README.md" -delete
+rm -f "$cook_dir/.box.json"
 
 tar -C "$cook_dir" -cf "$tarball" . 2>/dev/null
 gzip -f "$tarball"
@@ -352,16 +336,15 @@ if ! scp -q -i "$key" \
     exit 1
 fi
 
-# The tree is unpacked, and the ROOT tree is taken out of it. The
-# ROOT tree is what becomes the system's root, so it is unpacked
-# separately, and nixos-anywhere copies that into the installed
-# system.
+# The tree is unpacked, and it is the whole of it: the box's
+# configuration at /etc/nixos, and the files that become the root.
+#
+# It is unpacked on the installer, because nixos-anywhere reads the
+# flake from there, and it is the same tree that nixos-anywhere copies
+# into the installed system.
 "$g_path" remote exec -- "
-    rm -rf $remote_flake /root/hydrabox-root && mkdir -p $remote_flake
+    rm -rf $remote_flake && mkdir -p $remote_flake
     tar -C $remote_flake -xzf /root/$(basename "$tarball").gz
-    if [ -d $remote_flake/ROOT ]; then
-        mv $remote_flake/ROOT /root/hydrabox-root
-    fi
 " >/dev/null 2>&1
 
 if ! "$g_path" remote exec -- "test -e $remote_flake/flake.nix" 2>/dev/null; then
@@ -392,15 +375,14 @@ install_log="/root/hydrabox-install.log"
 #
 # It is the installer's own filesystem that the tree is in, so the
 # path is the one on the box.
-extra_files=""
-
-if [[ -d "${box_dir}/ROOT" ]]; then
-    extra_files="--extra-files /root/hydrabox-root"
-fi
+# The whole tree becomes the system's root. The credentials and the
+# configuration land where they belong: /etc/cloudflared and
+# /etc/nixos.
+extra_files="--extra-files ${remote_flake}"
 
 "$g_path" remote exec -- "
     nix run github:nix-community/nixos-anywhere -- \
-        --flake ${remote_flake}#${output} \
+        --flake ${remote_flake}/${flake_path}#${output} \
         --target-host root@127.0.0.1 \
         --phases disko,install \
         ${extra_files} \

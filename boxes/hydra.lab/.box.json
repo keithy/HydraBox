@@ -1,1 +1,48 @@
-{"box": {"name": "hydra", "family": "lab", "fullName": "hydra.lab", "desc": "Hetzner cx43 x86 Hydra host (8 vCPU / 16GB) \u2014 parked, not destroyed", "provider": "hetzner", "instanceId": "", "label": "", "location": {"location": "nbg1", "locationName": "Nuremberg, Germany", "networkZone": "eu-central"}, "instance": {"shape": "cx43", "spec": "8 vCPU.16GB.SSD", "docs": "https://www.hetzner.com/cloud#pricing", "image": "ubuntu-24.04", "userData": ""}, "hcloudConfig": "DEFAULT", "hcloudConfigFile": "~/.config/hcloud/config", "extraOptions": {}}, "ssh": {"user": "root", "port": 22, "config_host": "hydra.lab", "keyName": "hydrabox-key", "keyFile": "~/.ssh/hydrabox-key.pem"}, "cook": {"templates": "inplace-bash-tpl", "infix": "-tmpl.", "plate": []}, "meta": {"costNote": "Hetzner cx43: ~\u20ac0.026/hr while it runs; a stopped server is still billed, so a parked host is a snapshot", "purpose": "Disposable large x86 Hydra CI host \u2014 parked between builds", "size": "large", "arch": "amd64", "provider": "hetzner", "nixosChannel": "26.11", "nixosConfig": "nixos", "nixosOutput": "hydra-tunnel"}}
+{
+  "box": {
+    "name": "hydra",
+    "family": "lab",
+    "fullName": "hydra.lab",
+    "desc": "Hetzner cx43 x86 Hydra host (8 vCPU / 16GB) — parked, not destroyed",
+    "provider": "hetzner",
+    "instanceId": "",
+    "label": "",
+    "location": {
+      "location": "nbg1",
+      "locationName": "Nuremberg, Germany",
+      "networkZone": "eu-central"
+    },
+    "instance": {
+      "shape": "cx43",
+      "spec": "8 vCPU.16GB.SSD",
+      "docs": "https://www.hetzner.com/cloud#pricing",
+      "image": "ubuntu-24.04",
+      "userData": ""
+    },
+    "hcloudConfig": "DEFAULT",
+    "hcloudConfigFile": "~/.config/hcloud/config",
+    "extraOptions": {}
+  },
+  "ssh": {
+    "user": "root",
+    "port": 22,
+    "config_host": "hydra.lab",
+    "keyName": "hydrabox-key",
+    "keyFile": "~/.ssh/hydrabox-key.pem"
+  },
+  "cook": {
+    "templates": "inplace-bash-tpl",
+    "infix": "-tmpl.",
+    "plate": []
+  },
+  "meta": {
+    "costNote": "Hetzner cx43: ~€0.026/hr while it runs; a stopped server is still billed, so a parked host is a snapshot",
+    "purpose": "Disposable large x86 Hydra CI host — parked between builds",
+    "size": "large",
+    "arch": "amd64",
+    "provider": "hetzner",
+    "nixosChannel": "26.11",
+    "nixosConfig": "ROOT/etc/nixos",
+    "nixosOutput": "hydra"
+  }
+}

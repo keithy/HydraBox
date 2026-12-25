@@ -20,12 +20,13 @@
 # and the store is what the snapshot keeps.
 #
 # So the credentials are not here. They are rendered by the cook step
-# from the environment, into this directory, and the configuration
-# points at the rendered file.
+# from the environment, into the box's tree, and this configuration
+# points at the rendered file — at /etc/cloudflared/hydra.json on the
+# box.
 #
 # The cook step is the estate's own: it renders every "*-tmpl.*" file
-# in place, with bash-tpl, from the environment. The template beside
-# this file is the credentials, and it is cooked with the token from
+# in place, with bash-tpl, from the environment. The template is in
+# the tree at /etc/cloudflared, and it is cooked with the token from
 # the estate's secrets file. The conversion cooks the tree before it
 # copies it, so the rendered file is what reaches the box.
 
@@ -42,8 +43,8 @@ in
   services.cloudflared.tunnels."<% ${CLOUDFLARE__TUNNEL_NAME:-hydra} %>" = {
     # The credentials, cooked.
     #
-    # The path is the one the ROOT tree puts them at, and the ROOT
-    # tree is what becomes the system's root. So this is a path on the
+    # The path is the one the box's tree puts them at, and the tree
+    # is what becomes the system's root. So this is a path on the
     # installed system, not in the store — which is the point: a
     # secret in a flake is a secret in the store, and the store is
     # what the snapshot keeps.

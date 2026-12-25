@@ -81,14 +81,14 @@ meta = new Dynamic {
 
     // Where this box's NixOS configuration lives.
     //
-    // It is beside the box, the way every box in the estate keeps
-    // its own: the host's flake, with its disk in disko.nix and its
-    // services in configuration.nix. The path is relative to the box
-    // directory.
+    // It is under the ROOT tree, in the place the estate keeps a
+    // host's configuration: /etc/nixos. The ROOT tree is what
+    // becomes the system's root, so the path in it is the path on
+    // the box.
     //
     // The conversion reads it from here rather than assuming a path,
     // so a second box brings its own configuration with it.
-    nixosConfig = "nixos"
+    nixosConfig = "ROOT/etc/nixos"
 
     // Which host in that flake is this box.
     //

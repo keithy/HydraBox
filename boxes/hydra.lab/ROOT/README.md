@@ -1,22 +1,23 @@
-# ROOT — the box's tree that becomes the system's root.
+# ROOT — the box's tree, which becomes the system's root.
 #
-# The files here are copied to the root of the installed system, so
-# their paths are absolute: `etc/cloudflared/hydra.json` lands at
-# `/etc/cloudflared/hydra.json`.
+# Everything here is copied to the root of the installed system, so the
+# paths are the paths on the box:
 #
-# The tree rides inside the flake's tarball, under ROOT/, so it is one
-# crossing to the box. The conversion then passes it to nixos-anywhere
-# as `--extra-files`, which tars its contents into the mounted target
-# filesystem — after disko has written the disk, so it survives the
-# install.
+#   etc/nixos/         the host's configuration, at /etc/nixos
+#   etc/cloudflared/    the tunnel's credentials, at /etc/cloudflared
 #
-# ## What belongs here
+# It is the estate's shape: a box's configuration lives at /etc/nixos
+# on the host, and the tree that carries it is synced back.
 #
-# The files Nix does not manage, and that the system needs:
+# ## How it gets there
 #
-#   etc/cloudflared/hydra.json    the tunnel's credentials
+# The conversion cooks the tree and copies it to the box in one
+# tarball. nixos-anywhere reads the flake from the unpacked tree, and
+# its --extra-files tars the tree's contents into the mounted target
+# filesystem — after disko has written the disk, so the files survive
+# the install.
 #
-# ## What does not
+# ## What does not belong here
 #
 # A secret in a flake is a secret in the nix store, and the store is
 # what the snapshot keeps. So a secret does not go in the flake — it
