@@ -1,4 +1,4 @@
-Host *hydra*
+Host hydra.demo
     User root
     Port 22
     IdentityFile /Users/keith/.ssh/hydrabox-key.pem

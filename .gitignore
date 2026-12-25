@@ -97,5 +97,5 @@ cloudflare-tool/commands/reverse-proxy
 # step renders them from the environment. The rendered files are build
 # artefacts — and the credentials hold a secret, so they must never be
 # committed.
-boxes/hydra.lab/ROOT/etc/cloudflared/hydra.json
-boxes/hydra.lab/ROOT/etc/nixos/configuration.tunnel.nix
+boxes/hydra.demo/ROOT/etc/cloudflared/hydra.json
+boxes/hydra.demo/ROOT/etc/nixos/configuration.tunnel.nix

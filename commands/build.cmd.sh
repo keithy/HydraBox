@@ -64,7 +64,7 @@ project="${HB_PROJECT:-$PWD}"
 project="${project/#\~/$HOME}"
 
 # The host to build on. HB_HOST, or the default.
-default_host="${HB_HOST:-hydra.lab}"
+default_host="${HB_HOST:-hydra.demo}"
 
 # The Hydra account, the project and the jobset.
 #

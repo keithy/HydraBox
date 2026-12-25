@@ -1,4 +1,4 @@
-# hydra.lab — the box.
+# hydra.demo — the box.
 #
 # The box's model is box.pkl, and its tree is ROOT/: everything in
 # there is copied to the root of the installed system, so the paths

@@ -43,7 +43,7 @@ boxes_dir="${boxes_dir/#\~/$HOME}"
 
 # The default host: the cheapest large x86 box. A build host that is
 # not asked for is not chosen for its speed, only for its price.
-default_host="${HB_HOST:-hydra.lab}"
+default_host="${HB_HOST:-hydra.demo}"
 
 want=""
 while [[ $# -gt 0 ]]; do

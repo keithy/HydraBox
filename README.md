@@ -100,16 +100,30 @@ running kernel and a reboot is not enough.
 
 ## The box
 
-`hydra.lab` — a Hetzner cx43, 8 vCPU / 16GB, in Nuremberg. It is a
+`hydra.demo` — a Hetzner cx43, 8 vCPU / 16GB, in Nuremberg. It is a
 named box, not a throwaway: the estate's naming, the name and the
 family.
 
 ```
-cd boxes/hydra.lab
+cd boxes/hydra.demo
 hb rent --confirm
 hb convert --confirm
 hb build --confirm
 ```
+
+**It is the demo.** The family is `demo` for the same reason
+`micro.demo`'s is: it is the demonstration instance of the tool, and
+it is not anybody's own box.
+
+The estate runs its own Hydra host — its own instance, with its own
+name, its own Cloudflare tunnel and its own secrets. This one is what
+everybody who installs HydraBox starts with, and the estate's own
+host is managed by the estate.
+
+The two are separate on purpose. HydraBox is a *get started* tool:
+rent a box, convert it, build something, park it. The estate's host
+is a box like any other in the estate, with the estate's layers and
+the estate's machinery.
 
 ## The keys
 

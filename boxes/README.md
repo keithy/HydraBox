@@ -1,24 +1,51 @@
-# The build hosts
+# The boxes
 
-Each directory here is a buildbox **box** — the same `box.pkl` model
-bashaform uses for every box in the estate. `bf <provider> launch`
-reads one and creates the server; buildbox does not know anything
-about Hetzner or AWS beyond what bashaform already knows.
+Each directory here is a **box** — the same `box.pkl` model bashaform
+uses for every box in the estate. `bf <provider> launch` reads one and
+creates the server; HydraBox does not know anything about Hetzner or
+AWS beyond what bashaform already knows.
 
-The naming is `<arch>.<size>.<provider>`:
+The naming is `<name>.<family>`, the estate's own:
 
-- **arch** — `amd64` or `arm`
-- **size** — `large` (16GB) or `vlarge` (32GB)
+- **name** — the box's own name
+- **family** — the family it belongs to
 
-| Box | Shape | Arch | vCPU | RAM | €/hr |
-| --- | --- | --- | --- | --- | --- |
-| `amd64.large.hetzner` | `cx43` | x86 | 8 | 16GB | 0.026 |
-| `amd64.vlarge.hetzner` | `cx53` | x86 | 16 | 32GB | 0.047 |
-| `arm.large.hetzner` | `cax31` | arm | 8 | 16GB | 0.034 |
-| `arm.vlarge.hetzner` | `cax41` | arm | 16 | 32GB | 0.066 |
-| `amd64.large.aws` | `c8i.2xlarge` | x86 | 8 | 16GB | ~0.16 |
-| `amd64.vlarge.aws` | `c8i.4xlarge` | x86 | 16 | 32GB | ~0.32 |
-| `arm.large.aws` | `c8g.2xlarge` | arm | 8 | 16GB | ~0.11 |
+`hydra.demo` is the demonstration instance: the family is `demo` for
+the same reason `micro.demo`'s is. The estate runs its own Hydra
+host, with its own name and its own secrets; this one is what
+everybody who installs HydraBox starts with.
+
+The shape catalogue — the instance types and their prices — lives in
+bashaform, not here:
+
+```
+bashaform/hetzner/_instance/{cx43,cx53,cax31,cax41}.ubuntu-24.04.pkl
+bashaform/aws/_instance/c8i.2xlarge,c8i.4xlarge,c8g.2xlarge...
+```
+
+A box names one:
+
+```pkl
+box: shape.HostBox = new {
+    name = "hydra"
+    family = "demo"
+    instance = shape.cx43_ubuntu_24_04
+}
+```
+
+The old `<arch>.<size>.<provider>` naming is gone. The size and the
+architecture are the shape's business, and the box says which shape
+it is.
+
+| Shape | Arch | vCPU | RAM | €/hr |
+| --- | --- | --- | --- | --- |
+| `cx43` | x86 shared | 8 | 16GB | 0.026 |
+| `cx53` | x86 shared | 16 | 32GB | 0.047 |
+| `cax31` | arm | 8 | 16GB | 0.034 |
+| `cax41` | arm | 16 | 32GB | 0.066 |
+| `c8i.2xlarge` | x86 | 8 | 16GB | ~0.16 |
+| `c8i.4xlarge` | x86 | 16 | 32GB | ~0.32 |
+| `c8g.2xlarge` | arm | 8 | 16GB | ~0.11 |
 
 Hetzner prices are net per hour; AWS prices are on-demand. A thirty
 minute build on the cheapest host is about a cent and a half.
@@ -111,8 +138,7 @@ checkout, branch switch and re-clone unchanged.
 **When you change `box.pkl`, regenerate it:**
 
 ```bash
-cd boxes/arm.large.hetzner && bf hetzner box
-cd boxes/amd64.large.aws  && bf aws box
+cd boxes/hydra.demo && bf hetzner box
 ```
 
 Both commands rewrite `.box.json` in place. The regeneration is
@@ -168,7 +194,7 @@ IP locally — it reads it from the API on demand. The local record is
 the box's ssh config, and `bf update-ip` writes the address into it:
 
 ```bash
-cd boxes/arm.large.hetzner && bf update-ip
+cd boxes/hydra.demo && bf update-ip
 ```
 
 That rewrites the `HostName` line of every `*.ssh_config` in the box
