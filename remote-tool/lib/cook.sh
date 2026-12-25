@@ -8,13 +8,12 @@
 # The rendering runs with the tree as its working directory, so a
 # template can reach the box's json by relative path.
 #
-# A template is a source, not an artefact. The rendered file is the
-# one that goes on the box, and the template is taken away afterwards
-# — unless the caller wants it left, which is the case when the tree
-# is cooked in place and is going to be synced.
+# The rendered file and the template both stay. The estate's cook
+# leaves them, and the tree that goes onto the box is the tree — the
+# template and what it rendered.
 #
 # Usage:
-#   hydrabox_cook <tree> [--keep-templates] [--in-place]
+#   hydrabox_cook <tree>
 
 # hydrabox_cook_tree() — the name of the tree that is cooked.
 #
@@ -31,15 +30,11 @@ hydrabox_cook_tree ()
 # hydrabox_cook_render() — render a tree's templates, in place.
 #
 # Usage:
-#   hydrabox_cook_render <tree> <box_json> [--keep-templates]
+#   hydrabox_cook_render <tree> <box_json>
 hydrabox_cook_render ()
 {
     local tree="$1"
     local box_json="$2"
-    local keep_templates=false
-
-    [[ "${3:-}" == "--keep-templates" ]] && keep_templates=true
-
     if [[ ! -d "$tree" ]]; then
         echo "error: no tree to cook: $tree" >&2
         return 1
@@ -95,13 +90,6 @@ hydrabox_cook_render ()
     if [[ $rc -ne 0 ]]; then
         echo "error: the tree did not cook" >&2
         return 1
-    fi
-
-    # The templates are removed once they are rendered, unless the
-    # caller wants them left — which is the case when the tree is
-    # cooked in place and is going to be synced.
-    if [[ "$keep_templates" == false ]]; then
-        find "$tree" -name "*${infix}*" -delete
     fi
 
     return 0

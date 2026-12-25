@@ -25,8 +25,12 @@
 # goes in the tree as a template, and the cook step renders it from
 # the environment.
 #
-# The templates are removed once they are rendered, and so is the
-# box's json, so none of them lands on the system.
+# The tree keeps the templates — the template is the source and the
+# rendered file is the artefact, and the estate's tree holds both.
+# What leaves them behind is the transport: the conversion excludes
+# them from what crosses, the way the estate's mutagen excludes
+# them, because a template holds bash-tpl syntax that Nix cannot
+# parse and the layer crawler imports every .nix file it finds.
 #
 # The rendering is the estate's own: bash-tpl, in place, from the
 # environment. The token comes from the estate's secrets file, and the

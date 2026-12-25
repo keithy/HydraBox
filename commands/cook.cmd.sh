@@ -14,6 +14,11 @@
 # renderer and the infix come from the box's cook orthogonal, so the
 # box says how its tree is cooked.
 #
+# The templates stay in the tree: the template is the source and the
+# rendered file is the artefact. What leaves them behind is the
+# transport — the conversion excludes them from what crosses, the way
+# the estate's mutagen excludes them.
+#
 # The conversion cooks the tree too, as it copies it, so this command
 # is for looking at what will be cooked rather than for cooking it
 # twice.
@@ -121,7 +126,7 @@ echo
 #
 # The conversion's copy has them removed, because the copy is what
 # goes on the box and a template has no business being on a system.
-hydrabox_cook_render "$tree" "${box_dir}/.box.json" --keep-templates || exit 1
+hydrabox_cook_render "$tree" "${box_dir}/.box.json" || exit 1
 
-echo "  cooked, and the templates are left in place"
+echo "  cooked"
 echo "  the rendered files are not tracked — .gitignore covers them"

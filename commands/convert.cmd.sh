@@ -320,6 +320,22 @@ cp "${box_dir}/.box.json" "$cook_dir/.box.json"
 # and the conversion do the same thing.
 hydrabox_cook_render "$cook_dir" "${box_dir}/.box.json" || exit 1
 
+# The templates are excluded from what crosses.
+#
+# A "*-tmpl.*" file is the SOURCE of a cooked file, not a module —
+# it holds bash-tpl syntax that Nix cannot parse. The estate excludes
+# them from mutagen, for the same reason and with the same rule:
+# a box whose configuration directory carries a template would
+# otherwise get it, and the layer crawler imports every .nix file it
+# finds, and the build fails on the template's syntax before it
+# ever reaches the module the template produced.
+#
+# So the tree keeps them and the transport leaves them behind. That
+# is the estate's shape: the tree holds the source and the artefact,
+# and what reaches the box is the artefact.
+cook_infix="$(jq -r '.cook.infix // "-tmpl."' "${box_dir}/.box.json" 2>/dev/null)"
+find "$cook_dir" -name "*${cook_infix}*" -delete
+
 tar -C "$cook_dir" -cf "$tarball" . 2>/dev/null
 gzip -f "$tarball"
 
