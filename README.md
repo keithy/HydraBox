@@ -156,15 +156,14 @@ Hydra builds.
 | | |
 |---|---|
 | `bashaform` | the box model, the providers, the launch and the snapshot |
-| `nixbox` | `nixos infect` and `nixos rebuild` |
 
-Both are the estate's own, on gitlab, and both are pinned. Neither
-is copied.
+It is a submodule, on gitlab, and it is pinned — `git clone
+--recursive` gets it. It is its own project, not a copy of anything
+here.
 
-`nixos infect` converts a plain Linux host to NixOS: it writes a
-NixOS image over the boot disk and relaunches the instance against
-the written disk, because the partition table changes under the
-running kernel and a reboot is not enough.
+The NixOS side is not a submodule. The conversion streams the
+installer image itself and writes the disk with disko, so there is
+nothing to clone.
 
 ## The box
 
