@@ -275,7 +275,36 @@ remote_flake="/root/hydrabox"
 tarball="$(mktemp -t hydrabox-flake.XXXXXX).tar"
 trap 'rm -f "$tarball" "$tarball.gz"' EXIT
 
-tar -C "$flake_dir" -cf "$tarball" . 2>/dev/null
+# The tree is cooked before it is copied.
+#
+# The cook step is the estate's own: it renders every "*-tmpl.*" file
+# in place, with bash-tpl, from the environment. The tunnel's
+# credentials are one of those templates — the token comes from the
+# estate's secrets file, and it must not be in the flake, because a
+# secret in a flake is a secret in the nix store.
+#
+# It is cooked here and not in the box's own directory, so the
+# rendered file is a build artefact of the conversion rather than
+# something lying about in the tree.
+cook_dir="$(mktemp -d -t hydrabox-cook.XXXXXX)"
+trap 'rm -f "$tarball" "$tarball.gz"; rm -rf "$cook_dir"' EXIT
+
+cp -R "$flake_dir/." "$cook_dir/"
+
+# The box's own json is copied in too, because a template reads the
+# box's facts from it by relative path — the estate's own templates
+# do the same.
+cp "${box_dir}/.box.json" "$cook_dir/.box.json"
+
+if ! (cd "$cook_dir" && find . -name "*-tmpl.*" -not -path "*/.git/*" -exec bash -c '
+            src="$1"
+            source <(bash-tpl "$src") > "${src/-tmpl./.}"
+        ' _ {} \;) 2>/dev/null; then
+    echo "error: the configuration did not cook" >&2
+    exit 1
+fi
+
+tar -C "$cook_dir" -cf "$tarball" . 2>/dev/null
 gzip -f "$tarball"
 
 if ! scp -q -i "$key" \

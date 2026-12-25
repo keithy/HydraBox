@@ -55,6 +55,18 @@ ssh: shape.Ssh = new {
     port = 22
 }
 
+// Cook the box's tree before it is synced.
+//
+// The tunnel's credentials are a template, and they are rendered from
+// the estate's secrets file into this box's tree. The token is not in
+// the flake: a secret in a flake is a secret in the nix store.
+//
+// The render is the estate's own — bash-tpl, in place, with the box
+// dir as the working directory.
+cook: shape.Cook = new {
+    templates = "inplace-bash-tpl"
+}
+
 meta = new Dynamic {
     costNote = "Hetzner cx43: ~€0.026/hr while it runs; a stopped server is still billed, so a parked host is a snapshot"
     purpose = "Disposable large x86 Hydra CI host — parked between builds"
@@ -85,11 +97,24 @@ meta = new Dynamic {
     // output the conversion installs: nixos-anywhere is given the
     // flake and this name, and installs that configuration.
     //
-    // The flake offers two:
+    // The flake offers three:
     //
-    //   hydra       the Hydra CI server, and nothing else
-    //   hydra-k8s   the same, with the Kubernetes layer as well
+    //   hydra         the Hydra CI server, and nothing else
+    //   hydra-k8s     the same, with the Kubernetes layer as well
+    //   hydra-tunnel  the same, published through a Cloudflare tunnel
     //
-    // So the Kubernetes layer is opt-in, and this is the switch.
+    // So the Kubernetes layer and the tunnel are opt-in, and this is
+    // the switch.
     nixosOutput = "hydra"
+
+    // The Cloudflare tunnel that publishes this box has no details
+    // here.
+    //
+    // The tunnel's account, its id and its hostname are this
+    // machine's, not the box's, and they are cooked into the
+    // configuration from the environment — the local mise config for
+    // the account and the hostname, and the estate's secrets file for
+    // the token.
+    //
+    // A box model holds what the box is. An id is not that.
 }

@@ -90,3 +90,12 @@ cloudflare-tool/buildtests/
 cloudflare-tool/commands/dns-list
 cloudflare-tool/commands/dns-set
 cloudflare-tool/commands/reverse-proxy
+
+# The cooked tree.
+#
+# The tunnel's credentials and its layer are templates, and the cook
+# step renders them from the environment. The rendered files are build
+# artefacts — and the credentials hold a secret, so they must never be
+# committed.
+boxes/hydra.lab/nixos/cloudflared-hydra.json
+boxes/hydra.lab/nixos/configuration.tunnel.nix

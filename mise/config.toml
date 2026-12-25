@@ -22,6 +22,15 @@ jq = "latest"
 nim = "latest"
 
 [env]
+# The Cloudflare zone, and the tunnel that publishes the box.
+#
+# These are the demo's values, so that a fresh checkout works without
+# editing anything. A machine with its own zone and its own tunnel
+# puts them in mise/config.local.toml, which wins over this file.
+CLOUDFLARE__ZONE = "angelic.cloud"
+CLOUDFLARE__TUNNEL_NAME = "hydra"
+CLOUDFLARE__TUNNEL_HOSTNAME = "hydra.angelic.cloud"
+
 # The path is spelled out rather than taken from ANGELBOX_SECRETS,
 # because MISE_CONFIG_FILE replaces the whole config hierarchy with
 # this one file — and the global config that sets ANGELBOX_SECRETS is
