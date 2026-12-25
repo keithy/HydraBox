@@ -52,6 +52,7 @@ Parking is the third row.
 hb build          rent → convert → build through Hydra → park
 hb convert        make the host a Hydra host — NixOS, with Hydra on it
 hb cook           render a box's templates — the secrets in its tree
+hb update         update a running box's configuration
 hb park           snapshot the host and terminate the server
 hb resume         a new server from the snapshot
 hb release        park the host; --destroy deletes it instead
