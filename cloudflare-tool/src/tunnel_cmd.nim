@@ -66,10 +66,14 @@ proc main*() =
     # learn the rule.
     let secret = newSecret()
 
-    # The name it is filed under. The default is the tunnel's own
-    # token, and --name says otherwise — a second tunnel, or another
-    # secret in the same file.
-    let keyName = if name.len > 0: name else: "HYDRA__CLOUDFLARE__TUNNEL_TOKEN"
+    # The name it is filed under.
+    #
+    # The name is the tunnel's own — "hydra" — and the key is built
+    # from it in the estate's scheme: the app's prefix, uppercased,
+    # then the field. So "hydra" becomes
+    # HYDRA__CLOUDFLARE__TUNNEL_TOKEN, and a second tunnel becomes
+    # HYDRA__CLOUDFLARE__TUNNEL_TOKEN_<NAME>.
+    let keyName = secretKeyName(name)
 
     let sopsPath = envOr("CLOUDFLARE__SOPS_FILE", "")
     if sopsPath.len == 0:

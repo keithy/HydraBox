@@ -12,7 +12,7 @@
 ## caller generates it and puts it in the credentials file, which is
 ## what cloudflared reads on the host.
 
-import std/[base64, httpclient, json, options, sysrand]
+import std/[base64, httpclient, json, options, strutils, sysrand]
 import ./api
 
 type
@@ -126,3 +126,24 @@ proc newSecret*(): string =
     raise newException(CloudflareError,
       "could not read the system's random source")
   encode(bytes)
+
+proc secretKeyName*(tunnelName: string): string =
+  ## The key a tunnel's secret is filed under.
+  ##
+  ## The estate's scheme: the app's prefix, uppercased, then the
+  ## field. So HYDRA__CLOUDFLARE__TUNNEL_TOKEN — the app is Hydra,
+  ## and Cloudflare is the field's namespace.
+  ##
+  ## The tunnel's own name is not in it, because the app's name is
+  ## the tunnel's name. A second tunnel adds its name, so both can
+  ## live in one file: "other" is
+  ## HYDRA__CLOUDFLARE__TUNNEL_TOKEN_OTHER.
+  ##
+  ## So "hydra" is the plain token, and the name is only there to
+  ## say which tunnel a second secret belongs to.
+  let upper = tunnelName.toUpperAscii()
+
+  if upper.len == 0 or upper == "HYDRA":
+    return "HYDRA__CLOUDFLARE__TUNNEL_TOKEN"
+
+  "HYDRA__CLOUDFLARE__TUNNEL_TOKEN_" & upper
