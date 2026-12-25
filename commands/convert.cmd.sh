@@ -287,7 +287,8 @@ trap 'rm -f "$tarball" "$tarball.gz"' EXIT
 # rendered file is a build artefact of the conversion rather than
 # something lying about in the tree.
 cook_dir="$(mktemp -d -t hydrabox-cook.XXXXXX)"
-trap 'rm -f "$tarball" "$tarball.gz"; rm -rf "$cook_dir"' EXIT
+root_dir="$(mktemp -d -t hydrabox-root.XXXXXX)"
+trap 'rm -f "$tarball" "$tarball.gz"; rm -rf "$cook_dir" "$root_dir"' EXIT
 
 cp -R "$flake_dir/." "$cook_dir/"
 
@@ -296,13 +297,49 @@ cp -R "$flake_dir/." "$cook_dir/"
 # do the same.
 cp "${box_dir}/.box.json" "$cook_dir/.box.json"
 
-if ! (cd "$cook_dir" && find . -name "*-tmpl.*" -not -path "*/.git/*" -exec bash -c '
-            src="$1"
-            source <(bash-tpl "$src") > "${src/-tmpl./.}"
-        ' _ {} \;) 2>/dev/null; then
-    echo "error: the configuration did not cook" >&2
-    exit 1
+# The ROOT tree is cooked as well. It is the tree that becomes the
+# installed system's root — the files the system needs that Nix does
+# not manage, like the tunnel's credentials.
+#
+# It is only there when the box has one. A box without a ROOT tree
+# has nothing extra to install.
+if [[ -d "${box_dir}/ROOT" ]]; then
+    cp -R "${box_dir}/ROOT/." "$root_dir/"
+
+    # The box's json is there only so that a template can read the
+    # box's facts by relative path. It is removed before the tree
+    # crosses, because it is not a file of the system's root.
+    cp "${box_dir}/.box.json" "$root_dir/.box.json"
 fi
+
+# The ROOT tree rides inside the flake's tarball, under ROOT/. So it
+# is one crossing, and the tree that is installed carries it.
+if [[ -d "$root_dir" ]] && [[ -n "$(ls -A "$root_dir" 2>/dev/null)" ]]; then
+    mkdir -p "$cook_dir/ROOT"
+    cp -R "$root_dir/." "$cook_dir/ROOT/"
+fi
+
+for tree in "$cook_dir" "$root_dir"; do
+    [[ -d "$tree" ]] || continue
+
+    if ! (cd "$tree" && find . -name "*-tmpl.*" -not -path "*/.git/*" -exec bash -c '
+                src="$1"
+                source <(bash-tpl "$src") > "${src/-tmpl./.}"
+            ' _ {} \;) 2>/dev/null; then
+        echo "error: the configuration did not cook" >&2
+        exit 1
+    fi
+
+    # The templates are removed once they are rendered. A template is
+    # a source, not an artefact, and it has no business being at the
+    # root of a system.
+    #
+    # The README goes too: it says what the tree is for, and it is
+    # for the people who read it here.
+    find "$tree" -name "*-tmpl.*" -delete
+    find "$tree" -name "README.md" -delete
+    rm -f "$tree/.box.json"
+done
 
 tar -C "$cook_dir" -cf "$tarball" . 2>/dev/null
 gzip -f "$tarball"
@@ -315,9 +352,16 @@ if ! scp -q -i "$key" \
     exit 1
 fi
 
+# The tree is unpacked, and the ROOT tree is taken out of it. The
+# ROOT tree is what becomes the system's root, so it is unpacked
+# separately, and nixos-anywhere copies that into the installed
+# system.
 "$g_path" remote exec -- "
-    rm -rf $remote_flake && mkdir -p $remote_flake
+    rm -rf $remote_flake /root/hydrabox-root && mkdir -p $remote_flake
     tar -C $remote_flake -xzf /root/$(basename "$tarball").gz
+    if [ -d $remote_flake/ROOT ]; then
+        mv $remote_flake/ROOT /root/hydrabox-root
+    fi
 " >/dev/null 2>&1
 
 if ! "$g_path" remote exec -- "test -e $remote_flake/flake.nix" 2>/dev/null; then
@@ -341,11 +385,25 @@ echo "  the configuration is on the box at $remote_flake"
 # successful one is the worst outcome.
 install_log="/root/hydrabox-install.log"
 
+# The ROOT tree is copied into the installed system by nixos-anywhere's
+# --extra-files, which tars its contents into the mounted target
+# filesystem. So the files land at the root of the system — and they
+# land after disko has written the disk, so they survive it.
+#
+# It is the installer's own filesystem that the tree is in, so the
+# path is the one on the box.
+extra_files=""
+
+if [[ -d "${box_dir}/ROOT" ]]; then
+    extra_files="--extra-files /root/hydrabox-root"
+fi
+
 "$g_path" remote exec -- "
     nix run github:nix-community/nixos-anywhere -- \
         --flake ${remote_flake}#${output} \
         --target-host root@127.0.0.1 \
         --phases disko,install \
+        ${extra_files} \
         --generate-hardware-config nixos-generate-config ./hardware-configuration.nix \
         > ${install_log} 2>&1
 " >/dev/null 2>&1

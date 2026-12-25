@@ -42,12 +42,15 @@ in
   services.cloudflared.tunnels."<% ${CLOUDFLARE__TUNNEL_NAME:-hydra} %>" = {
     # The credentials, cooked.
     #
-    # The path is in the tree the conversion copies onto the box, and
-    # the cook step's output is what is there. It is not a store path,
-    # and the file is not in the store — which is the point: a secret
-    # in a flake is a secret in the store, and the store is what the
-    # snapshot keeps.
-    credentialsFile = "/root/hydrabox/cloudflared-hydra.json";
+    # The path is the one the ROOT tree puts them at, and the ROOT
+    # tree is what becomes the system's root. So this is a path on the
+    # installed system, not in the store — which is the point: a
+    # secret in a flake is a secret in the store, and the store is
+    # what the snapshot keeps.
+    #
+    # The module hands it to systemd as a LoadCredential, so the
+    # service reads it from /run/credentials and nothing else can.
+    credentialsFile = "/etc/cloudflared/hydra.json";
 
     # Where the traffic goes. The Hydra's web interface, on the
     # loopback — the tunnel is the only thing that can reach it, and
