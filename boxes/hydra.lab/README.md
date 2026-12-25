@@ -1,15 +1,16 @@
-# ROOT — the box's tree, which becomes the system's root.
+# hydra.lab — the box.
 #
-# Everything here is copied to the root of the installed system, so the
-# paths are the paths on the box:
+# The box's model is box.pkl, and its tree is ROOT/: everything in
+# there is copied to the root of the installed system, so the paths
+# in it are the paths on the box.
 #
-#   etc/nixos/         the host's configuration, at /etc/nixos
-#   etc/cloudflared/    the tunnel's credentials, at /etc/cloudflared
+#   ROOT/etc/nixos/         the host's configuration, at /etc/nixos
+#   ROOT/etc/cloudflared/    the tunnel's credentials, at /etc/cloudflared
 #
 # It is the estate's shape: a box's configuration lives at /etc/nixos
 # on the host, and the tree that carries it is synced back.
 #
-# ## How it gets there
+# ## How the tree gets there
 #
 # The conversion cooks the tree and copies it to the box in one
 # tarball. nixos-anywhere reads the flake from the unpacked tree, and
@@ -17,16 +18,15 @@
 # filesystem — after disko has written the disk, so the files survive
 # the install.
 #
-# ## What does not belong here
+# ## Secrets
 #
 # A secret in a flake is a secret in the nix store, and the store is
 # what the snapshot keeps. So a secret does not go in the flake — it
-# goes here, as a template, and the cook step renders it from the
-# environment.
+# goes in the tree as a template, and the cook step renders it from
+# the environment.
 #
-# The templates are removed once they are rendered, and the box's json
-# and this README are removed too, so none of them lands on the
-# system.
+# The templates are removed once they are rendered, and so is the
+# box's json, so none of them lands on the system.
 #
 # The rendering is the estate's own: bash-tpl, in place, from the
 # environment. The token comes from the estate's secrets file, and the

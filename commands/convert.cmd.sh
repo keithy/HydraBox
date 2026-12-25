@@ -318,11 +318,7 @@ fi
 
 # The templates are removed once they are rendered. A template is a
 # source, not an artefact, and it has no business being on a system.
-#
-# The README goes too: it says what the tree is for, and it is for
-# the people who read it here.
 find "$cook_dir" -name "*-tmpl.*" -delete
-find "$cook_dir" -name "README.md" -delete
 rm -f "$cook_dir/.box.json"
 
 tar -C "$cook_dir" -cf "$tarball" . 2>/dev/null
