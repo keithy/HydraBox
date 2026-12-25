@@ -1,0 +1,34 @@
+# hydrabox — your own settings.
+#
+# Copy this to config.local.toml and fill it in. It is not committed:
+# the values here are yours, and the zone and the tunnel are the
+# client's.
+#
+#     cp mise/config.example.toml mise/config.local.toml
+
+[env]
+# The secrets file — yours, with your Cloudflare credential in it.
+#
+# It is read by mise, so the values land in the environment and the
+# tool never reads a file itself. The names are the estate's scheme:
+# APP__FIELD, where the app is the tool.
+#
+#   CLOUDFLARE__API_KEY=...
+#   CLOUDFLARE__ACCOUNT_ID=...
+#
+# _.file = "/path/to/your/secrets.env"
+
+# The Cloudflare zone the box's tunnel publishes.
+# CLOUDFLARE__ZONE = "your-domain.com"
+
+# The tunnel that publishes the box.
+#
+# The account, the tunnel's id and its name. The token is not here —
+# it is a secret, and it lives in the secrets file above.
+#
+# These are this machine's, not the box's, so they are here and not in
+# the box's model. A box holds what the box is.
+#
+# CLOUDFLARE__TUNNEL_NAME = "hydra"
+# CLOUDFLARE__TUNNEL_ID = "the-tunnel's-id"
+# CLOUDFLARE__TUNNEL_HOSTNAME = "hydra.your-domain.com"

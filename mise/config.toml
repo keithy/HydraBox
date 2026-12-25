@@ -21,22 +21,15 @@ jq = "latest"
 # The Cloudflare client, in the cloudflare-tool sub-suite.
 nim = "latest"
 
-[env]
-# The Cloudflare zone, and the tunnel that publishes the box.
-#
-# These are the demo's values, so that a fresh checkout works without
-# editing anything. A machine with its own zone and its own tunnel
-# puts them in mise/config.local.toml, which wins over this file.
-CLOUDFLARE__ZONE = "angelic.cloud"
-CLOUDFLARE__TUNNEL_NAME = "hydra"
-CLOUDFLARE__TUNNEL_HOSTNAME = "hydra.angelic.cloud"
 
-# The path is spelled out rather than taken from ANGELBOX_SECRETS,
-# because MISE_CONFIG_FILE replaces the whole config hierarchy with
-# this one file — and the global config that sets ANGELBOX_SECRETS is
-# not read when the template below renders. A template cannot read a
-# variable that the file it is in does not define.
+# The Cloudflare tunnel that publishes this box.
 #
-# The default is the estate's secrets location. A different one is
-# ANGELBOX_SECRETS, which the global mise config sets.
-_.file = "{{ env.HOME }}/realm/home.lab/secrets/angelbox.sops.json"
+# The account, the tunnel's id and its name. The token is not here —
+# it is a secret, and it lives in the estate's secrets file.
+#
+# These are this machine's, not the box's, so they are here and not in
+# the box's model. A box holds what the box is.
+# CLOUDFLARE__TUNNEL_NAME = "hydra"
+# CLOUDFLARE__TUNNEL_ID = "REPLACE-WITH-THE-TUNNEL-ID"
+# CLOUDFLARE__TUNNEL_HOSTNAME = "hydra.angelic.cloud"
+

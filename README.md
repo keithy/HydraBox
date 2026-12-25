@@ -46,6 +46,74 @@ and it is what is actually wanted: the store.
 
 Parking is the third row.
 
+## Getting started
+
+```bash
+git clone --recursive https://github.com/keithy/HydraBox.git
+cd HydraBox
+mise install          # the tools this needs
+```
+
+**Then tell it about your cloud.** A box needs a key, and the key has
+two halves — the public one in the cloud account, the private one on
+your machine:
+
+```bash
+ssh-keygen -t ed25519 -f ~/.ssh/hydrabox-key.pem -N "" -C hydrabox-key
+hcloud ssh-key create --name hydrabox-key --public-key "$(cat ~/.ssh/hydrabox-key.pem.pub)"
+```
+
+**Then give it a box.** `boxes/hydra.demo` is a Hetzner cx43 in
+Nuremberg, and it is a *model* — the shape, the size and where it
+sits. Copy it and change it:
+
+```bash
+cd boxes
+cp -R hydra.demo mybox.lab
+cd mybox.lab
+```
+
+A box needs a name of its own, because a host is reached by the name
+it is given:
+
+```pkl
+name = "mybox"
+family = "lab"
+```
+
+**Then set up your own settings.** Copy the example and fill it in:
+
+```bash
+cp mise/config.example.toml mise/config.local.toml
+```
+
+That file is where your own values go, and it is not committed. It
+wants:
+
+- **the secrets file** — a `.env` or `.json` file with your
+  Cloudflare API key and account id, named `CLOUDFLARE__API_KEY` and
+  `CLOUDFLARE__ACCOUNT_ID`
+- **the zone** — your Cloudflare zone, as `CLOUDFLARE__ZONE`
+- **the tunnel** — if you want the box published, the tunnel's name,
+  its id and the hostname it answers on
+
+The secrets file is read by mise, so the credential is in the
+environment and never in a file the tool reads itself:
+
+```toml
+[env]
+_.file = "/path/to/your/secrets.env"
+CLOUDFLARE__ZONE = "your-domain.com"
+```
+
+**Then rent it.**
+
+```bash
+hb rent --confirm
+hb convert --confirm
+hb build --confirm
+```
+
 ## The commands
 
 ```
