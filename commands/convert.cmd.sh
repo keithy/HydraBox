@@ -48,6 +48,8 @@ fi
 
 # shellcheck source=../remote-tool/lib/host.sh
 source "${HYDRABOX_LIB:-${g_dir}/remote-tool/lib}/host.sh"
+# shellcheck source=../remote-tool/lib/cook.sh
+source "${HYDRABOX_LIB:-${g_dir}/remote-tool/lib}/cook.sh"
 
 boxes_dir="${HYDRABOX_BOXES:-${g_dir}/boxes}"
 boxes_dir="${boxes_dir/#\~/$HOME}"
@@ -76,6 +78,12 @@ if [[ ! -d "$box_dir" ]]; then
 fi
 
 cd "$box_dir" || exit 1
+
+# The box's json is refreshed before it is read, so the path, the
+# output name and the facts the templates read are the current ones.
+# A stale json would carry a stale path, and the conversion would
+# look for the flake in the wrong place.
+hydrabox_cook_refresh "$box_dir" || exit 1
 
 target="$(hydrabox_host_ssh_target "${box_dir}/.box.json")"
 address="$(hydrabox_host_address "${box_dir}/.box.json")"
@@ -308,32 +316,9 @@ cp -R "${box_dir}/ROOT/." "$cook_dir/"
 # do the same.
 cp "${box_dir}/.box.json" "$cook_dir/.box.json"
 
-# The renderer and the infix come from the box's own cook
-# orthogonal, so the tree says how it is cooked rather than the
-# conversion saying it.
-cook_renderer="$(jq -r '.cook.templates // empty' "${box_dir}/.box.json" 2>/dev/null)"
-cook_infix="$(jq -r '.cook.infix // "-tmpl."' "${box_dir}/.box.json" 2>/dev/null)"
-
-if [[ "$cook_renderer" == "inplace-bash-tpl" ]]; then
-    if ! (cd "$cook_dir" && find . -name "*${cook_infix}*" -not -path "*/.git/*" -exec bash -c '
-                src="$1"
-                infix="$2"
-                source <(bash-tpl "$src") > "${src/$infix/.}"
-            ' _ {} "$cook_infix" \;) 2>/dev/null; then
-        echo "error: the configuration did not cook" >&2
-        exit 1
-    fi
-
-    # The templates are removed once they are rendered. A template is
-    # a source, not an artefact, and it has no business being on a
-    # system.
-    find "$cook_dir" -name "*${cook_infix}*" -delete
-elif [[ -n "$cook_renderer" ]]; then
-    echo "error: unknown renderer: $cook_renderer" >&2
-    exit 1
-fi
-
-rm -f "$cook_dir/.box.json"
+# The tree is cooked with the estate's cooker, so the cook command
+# and the conversion do the same thing.
+hydrabox_cook_render "$cook_dir" "${box_dir}/.box.json" || exit 1
 
 tar -C "$cook_dir" -cf "$tarball" . 2>/dev/null
 gzip -f "$tarball"
