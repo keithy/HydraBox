@@ -13,9 +13,10 @@
 ## The delete takes the tunnel's name or its id, because a person
 ## knows the name and a script knows the id.
 
-import std/[options, os]
+import std/[json, options]
 import ./api
 import ./cmdopts
+import ./sops
 import ./tunnel
 
 proc main*() =
@@ -63,19 +64,41 @@ proc main*() =
     # is thirty-two random bytes, base64 encoded. Anything else is
     # refused with a JSON parse error, which is not a helpful way to
     # learn the rule.
-    #
-    # It is printed, because the person making it has to keep it. And
-    # it can be written to a file, because a secret that exists only
-    # in a terminal's scrollback is a secret that is easily lost.
     let secret = newSecret()
-    echo secret
 
-    let path = envOr("CLOUDFLARE__SECRET_FILE", "")
-    if path.len > 0:
-      writeFile(path, secret & "\n")
+    # The name it is filed under. The default is the tunnel's own
+    # token, and --name says otherwise — a second tunnel, or another
+    # secret in the same file.
+    let keyName = if name.len > 0: name else: "HYDRA__CLOUDFLARE__TUNNEL_TOKEN"
+
+    let sopsPath = envOr("CLOUDFLARE__SOPS_FILE", "")
+    if sopsPath.len == 0:
+      # With nowhere to put it, it is printed. A secret that exists
+      # only in a terminal's scrollback is a secret that is easily
+      # lost — but it is the person's to keep, and printing it is the
+      # only way to hand it over.
+      echo secret
       echo ""
-      echo "written to " & path
-    return
+      echo "it belongs under " & keyName
+      return
+
+    # Into the encrypted file.
+    #
+    # sops does the encryption, so the secret is encrypted at rest and
+    # the age key never touches this process. The value goes in on
+    # stdin, so it does not appear in the process list either.
+    #
+    # The file is set, not created: sops set works on an encrypted
+    # file, and the recipient comes from it.
+    let target = SopsTarget(
+      recipient: sopsRecipient(sopsPath),
+      keyFile: sopsKeyFile()
+    )
+
+    setEncryptedValue(sopsPath, "[\"" & escapeJsonUnquoted(keyName) & "\"]", secret, target)
+
+    echo "written to " & sopsPath & ", encrypted"
+    echo "  under " & keyName
 
   if doCreate:
     if name.len == 0:
