@@ -308,17 +308,31 @@ cp -R "${box_dir}/ROOT/." "$cook_dir/"
 # do the same.
 cp "${box_dir}/.box.json" "$cook_dir/.box.json"
 
-if ! (cd "$cook_dir" && find . -name "*-tmpl.*" -not -path "*/.git/*" -exec bash -c '
-            src="$1"
-            source <(bash-tpl "$src") > "${src/-tmpl./.}"
-        ' _ {} \;) 2>/dev/null; then
-    echo "error: the configuration did not cook" >&2
+# The renderer and the infix come from the box's own cook
+# orthogonal, so the tree says how it is cooked rather than the
+# conversion saying it.
+cook_renderer="$(jq -r '.cook.templates // empty' "${box_dir}/.box.json" 2>/dev/null)"
+cook_infix="$(jq -r '.cook.infix // "-tmpl."' "${box_dir}/.box.json" 2>/dev/null)"
+
+if [[ "$cook_renderer" == "inplace-bash-tpl" ]]; then
+    if ! (cd "$cook_dir" && find . -name "*${cook_infix}*" -not -path "*/.git/*" -exec bash -c '
+                src="$1"
+                infix="$2"
+                source <(bash-tpl "$src") > "${src/$infix/.}"
+            ' _ {} "$cook_infix" \;) 2>/dev/null; then
+        echo "error: the configuration did not cook" >&2
+        exit 1
+    fi
+
+    # The templates are removed once they are rendered. A template is
+    # a source, not an artefact, and it has no business being on a
+    # system.
+    find "$cook_dir" -name "*${cook_infix}*" -delete
+elif [[ -n "$cook_renderer" ]]; then
+    echo "error: unknown renderer: $cook_renderer" >&2
     exit 1
 fi
 
-# The templates are removed once they are rendered. A template is a
-# source, not an artefact, and it has no business being on a system.
-find "$cook_dir" -name "*-tmpl.*" -delete
 rm -f "$cook_dir/.box.json"
 
 tar -C "$cook_dir" -cf "$tarball" . 2>/dev/null
