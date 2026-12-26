@@ -42,18 +42,33 @@ let
   hostname = "<% ${HYDRA__CLOUDFLARE__TUNNEL_HOSTNAME:-} %>";
 
   # A tunnel with no hostname has no ingress rule to match, and an
-  # empty key is not one. So the layer refuses to be built without
-  # one, and says what is missing.
+  # empty key is not one.
   #
-  # The tunnel is opt-in — the box names the output it wants, and the
-  # plain one has no tunnel in it — so this is only reached by a box
-  # that asked for a tunnel and did not say what it answers on.
+  # So the layer is off without one. The module is not optional — it
+  # is enabled, and it makes a service for every tunnel it is told
+  # about — so the tunnel is the thing that is optional, and this is
+  # where it is opted out.
+  #
+  # The box names the output it wants, and the plain output has no
+  # cloudflared in it at all. So this is only reached by a box that
+  # asked for one and did not say what it answers on — and a box that
+  # asked for one and said nothing gets no service, rather than a
+  # service that cannot work.
   enabled = hostname != "";
 in
 {
   # --- the tunnel -------------------------------------------------------
 
   config = lib.mkIf enabled {
+    # The module is not optional. It is enabled, and it makes a
+    # service for every tunnel it is told about — so the tunnel is
+    # the thing that is optional, and this is where it is opted out.
+    #
+    # Declaring a tunnel without enabling the module does nothing at
+    # all: the module's services are under its own enable, so the
+    # declaration would sit there and no service would be made.
+    services.cloudflared.enable = true;
+
     services.cloudflared.tunnels."<% ${HYDRA__CLOUDFLARE__TUNNEL_NAME:-hydra} %>" = {
       # The credentials, cooked.
       #
