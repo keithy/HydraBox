@@ -43,6 +43,6 @@
     "provider": "hetzner",
     "nixosChannel": "26.11",
     "nixosConfig": "ROOT/etc/nixos",
-    "nixosOutput": "hydra"
+    "nixosOutput": "hydra-cloudflared"
   }
 }

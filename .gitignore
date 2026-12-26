@@ -98,6 +98,6 @@ cloudflare-tool/commands/reverse-proxy
 # artefacts — and the credentials hold a secret, so they must never be
 # committed.
 boxes/hydra.hcloud/ROOT/etc/cloudflared/hydra.json
-boxes/hydra.hcloud/ROOT/etc/nixos/configuration.tunnel.nix
+boxes/hydra.hcloud/ROOT/etc/nixos/configuration.cloudflared.nix
 boxes/hydra.aws/ROOT/etc/cloudflared/hydra.json
-boxes/hydra.aws/ROOT/etc/nixos/configuration.tunnel.nix
+boxes/hydra.aws/ROOT/etc/nixos/configuration.cloudflared.nix

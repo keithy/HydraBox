@@ -105,11 +105,14 @@ meta = new Dynamic {
     //
     // The flake offers three:
     //
-    //   hydra         the Hydra CI server, and nothing else
-    //   hydra-k8s     the same, with the Kubernetes layer as well
-    //   hydra-tunnel  the same, published through a Cloudflare tunnel
+    //   hydra              the Hydra CI server, and nothing else
+    //   hydra-k8s          the same, with the Kubernetes layer as well
+    //   hydra-cloudflared  the same, published through a Cloudflare tunnel
     //
-    // So the Kubernetes layer and the tunnel are opt-in, and this is
+    // So the Kubernetes layer and cloudflared are opt-in, and this is
     // the switch.
-    nixosOutput = "hydra"
+    //
+    // The demo is published — that is the whole of it — so it takes
+    // the cloudflared one.
+    nixosOutput = "hydra-cloudflared"
 }

@@ -57,17 +57,17 @@
 
       # The host, published through a Cloudflare tunnel.
       #
-      # The same host, with the tunnel layer added. It is opt-in: the
-      # box names the output it wants, in its meta, and this is the
-      # one that has a tunnel in it.
-      nixosConfigurations.hydra-tunnel = nixpkgs.lib.nixosSystem {
+      # The same host, with the cloudflared layer added. It is
+      # opt-in: the box names the output it wants, in its meta, and
+      # this is the one that publishes itself through a tunnel.
+      nixosConfigurations.hydra-cloudflared = nixpkgs.lib.nixosSystem {
         system = "x86_64-linux";
         modules = [
           disko.nixosModules.disko
           ./disko.nix
           ./configuration.box.nix
           ./configuration.hydra.nix
-          ./configuration.tunnel.nix
+          ./configuration.cloudflared.nix
         ];
       };
 
@@ -76,7 +76,7 @@
         self.nixosConfigurations.hydra.config.system.build.toplevel;
       packages.x86_64-linux.hydra-k8s =
         self.nixosConfigurations.hydra-k8s.config.system.build.toplevel;
-      packages.x86_64-linux.hydra-tunnel =
-        self.nixosConfigurations.hydra-tunnel.config.system.build.toplevel;
+      packages.x86_64-linux.hydra-cloudflared =
+        self.nixosConfigurations.hydra-cloudflared.config.system.build.toplevel;
     };
 }

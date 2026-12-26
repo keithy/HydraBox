@@ -1,4 +1,4 @@
-# The tunnel layer.
+# The cloudflared layer.
 #
 # This is how the host is reached from outside. `cloudflared` runs on
 # the box and makes an outbound connection to Cloudflare; Cloudflare
@@ -6,12 +6,16 @@
 # public address at all.
 #
 # It is the third layer: the box underneath, the Hydra services on
-# top, and this between them and the world.
+# top, and this between them and the world. And it is the layer of
+# one service — cloudflared — so it is named for the service, not for
+# the tunnel. The tunnel is the thing the service does; the service
+# is what runs.
 #
-# It is opt-in. The flake offers two outputs — `hydra` and
-# `hydra-tunnel` — and the box says which one it is, in its meta:
+# It is opt-in. The flake offers three outputs — `hydra`,
+# `hydra-k8s` and `hydra-cloudflared` — and the box says which one it
+# is, in its meta:
 #
-#     meta.nixosOutput = "hydra-tunnel"
+#     meta.nixosOutput = "hydra-cloudflared"
 #
 # ## The credentials
 #

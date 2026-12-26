@@ -38,6 +38,14 @@
     "keyName": "hydrabox-key",
     "keyFile": "~/.ssh/hydrabox-key.pem"
   },
+  "probe": {
+    "enable": true,
+    "from": [
+      "/etc",
+      "/boot/.box.json"
+    ],
+    "to": "/Users/keith/code/HydraBox/boxes/hydra.aws/(probed)"
+  },
   "cook": {
     "templates": "inplace-bash-tpl",
     "infix": "-tmpl.",
@@ -51,6 +59,9 @@
     "provider": "aws",
     "nixosChannel": "26.11",
     "nixosConfig": "ROOT/etc/nixos",
-    "nixosOutput": "hydra"
+    "nixosOutput": "hydra-cloudflared"
+  },
+  "generated": {
+    "sources": "c0fee5da778e49a799492b548d4b8f0a2e56f048acd46dc109eb96a70ee94f3e"
   }
 }
