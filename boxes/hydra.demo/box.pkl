@@ -106,15 +106,4 @@ meta = new Dynamic {
     // So the Kubernetes layer and the tunnel are opt-in, and this is
     // the switch.
     nixosOutput = "hydra"
-
-    // The Cloudflare tunnel that publishes this box has no details
-    // here.
-    //
-    // The tunnel's account, its id and its hostname are this
-    // machine's, not the box's, and they are cooked into the
-    // configuration from the environment — the local mise config for
-    // the account and the hostname, and the estate's secrets file for
-    // the token.
-    //
-    // A box model holds what the box is. An id is not that.
 }
