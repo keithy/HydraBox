@@ -127,23 +127,39 @@ proc newSecret*(): string =
       "could not read the system's random source")
   encode(bytes)
 
-proc secretKeyName*(tunnelName: string): string =
+proc secretKeyName*(name: string): string =
   ## The key a tunnel's secret is filed under.
   ##
   ## The estate's scheme: the app's prefix, uppercased, then the
   ## field. So HYDRA__CLOUDFLARE__TUNNEL_TOKEN — the app is Hydra,
   ## and Cloudflare is the field's namespace.
   ##
-  ## The tunnel's own name is not in it, because the app's name is
-  ## the tunnel's name. A second tunnel adds its name, so both can
-  ## live in one file: "other" is
-  ## HYDRA__CLOUDFLARE__TUNNEL_TOKEN_OTHER.
+  ## The app's name is the name given, because the app is the thing
+  ## the tunnel belongs to. There is no name in the code: the tool
+  ## does not know it is Hydra, and a tool that hardcoded one app
+  ## would only work for that app.
   ##
-  ## So "hydra" is the plain token, and the name is only there to
-  ## say which tunnel a second secret belongs to.
-  let upper = tunnelName.toUpperAscii()
+  ## With no name, the key has no prefix — a bare field, for a
+  ## secrets file that holds nothing else.
+  let upper = name.toUpperAscii()
 
-  if upper.len == 0 or upper == "HYDRA":
-    return "HYDRA__CLOUDFLARE__TUNNEL_TOKEN"
+  if upper.len == 0:
+    return "CLOUDFLARE__TUNNEL_TOKEN"
 
-  "HYDRA__CLOUDFLARE__TUNNEL_TOKEN_" & upper
+  upper & "__CLOUDFLARE__TUNNEL_TOKEN"
+
+proc tunnelIdKey*(name: string): string =
+  ## The key a tunnel's id is filed under.
+  ##
+  ## The same scheme as the secret's key — the app's name, then the
+  ## field. So HYDRA__CLOUDFLARE__TUNNEL_ID for the hydra app.
+  ##
+  ## The id is not a secret, so it is often kept beside the secret
+  ## rather than in it. It is the same name either way, so the two
+  ## are found together.
+  let upper = name.toUpperAscii()
+
+  if upper.len == 0:
+    return "CLOUDFLARE__TUNNEL_ID"
+
+  upper & "__CLOUDFLARE__TUNNEL_ID"

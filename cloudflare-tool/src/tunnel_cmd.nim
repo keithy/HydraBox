@@ -26,8 +26,18 @@ proc main*() =
   let doGenSecret = isTrue("CLOUDFLARE__GEN_SECRET")
 
   let name = envOr("CLOUDFLARE__NAME", "")
-  let tunnelId = envOr("HYDRA__CLOUDFLARE__TUNNEL_ID", "")
   let confirm = isTrue("CONFIRM")
+
+  # The keys in the secrets file are named after the app, and the app
+  # is the thing the tunnel belongs to. So the name decides them, and
+  # the tool does not know any one app's name.
+  let tokenKey = secretKeyName(name)
+  let idKey = tunnelIdKey(name)
+
+  # The id comes from the option, or from the key the app's own file
+  # would hold it under.
+  let givenId = envOr("CLOUDFLARE__TUNNEL_ID", "")
+  let tunnelId = if givenId.len > 0: givenId else: envOr(idKey, "")
 
   let actions =
     (if doList: 1 else: 0) +
@@ -68,11 +78,10 @@ proc main*() =
 
     # The name it is filed under.
     #
-    # The name is the tunnel's own — "hydra" — and the key is built
-    # from it in the estate's scheme: the app's prefix, uppercased,
-    # then the field. So "hydra" becomes
-    # HYDRA__CLOUDFLARE__TUNNEL_TOKEN, and a second tunnel becomes
-    # HYDRA__CLOUDFLARE__TUNNEL_TOKEN_<NAME>.
+    # The key is named after the app, and the app is the thing the
+    # tunnel belongs to. So the name decides it: "hydra" becomes
+    # HYDRA__CLOUDFLARE__TUNNEL_TOKEN, and "other" becomes
+    # OTHER__CLOUDFLARE__TUNNEL_TOKEN.
     let keyName = secretKeyName(name)
 
     let sopsPath = envOr("CLOUDFLARE__SOPS_FILE", "")
@@ -123,15 +132,15 @@ proc main*() =
     # read from where it was put — the secrets file, by way of mise —
     # and the create uses what it finds. A tunnel made with a secret
     # nobody kept is a tunnel that can never connect.
-    # The name is the app's, prefixed and uppercased: the token
-    # belongs to Hydra, and Cloudflare is the field's namespace. So
-    # HYDRA__CLOUDFLARE__TUNNEL_TOKEN, and not CLOUDFLARE__TUNNEL_TOKEN.
-    let secret = envOr("HYDRA__CLOUDFLARE__TUNNEL_TOKEN", "")
+    # The key is named after the app, and the app is the thing the
+    # tunnel belongs to — so the name decides it, and the tool does
+    # not know any one app's name.
+    let secret = envOr(tokenKey, "")
     if secret.len == 0:
       raise newException(CloudflareError,
-        "HYDRA__CLOUDFLARE__TUNNEL_TOKEN is not set — make one with " &
-        "'tunnel --gen-secret', and keep it. It cannot be recovered " &
-        "once the tunnel is made.")
+        tokenKey & " is not set — make one with " &
+        "'tunnel --gen-secret --name=" & name & "', and keep it. " &
+        "It cannot be recovered once the tunnel is made.")
 
     let t = createTunnel(c, TunnelSpec(name: name, secret: secret))
 
@@ -147,7 +156,7 @@ proc main*() =
     echo ""
     echo "the secret is the one thing that cannot be recovered — Cloudflare"
     echo "does not give it back. It goes in the secrets file, as"
-    echo "HYDRA__CLOUDFLARE__TUNNEL_TOKEN."
+    echo tokenKey & "."
     return
 
   if doDelete:
