@@ -25,6 +25,22 @@
       ...
     }:
     {
+      # The host, with nothing on it.
+      #
+      # The disk and the box layer, and no services. It is the floor
+      # the other outputs are built on, and it is what a box with too
+      # little memory for the services can still install — so it says
+      # whether the disk and the system are the problem, or the
+      # services.
+      nixosConfigurations.nixos = nixpkgs.lib.nixosSystem {
+        system = "x86_64-linux";
+        modules = [
+          disko.nixosModules.disko
+          ./disko.nix
+          ./configuration.box.nix
+        ];
+      };
+
       # The host: a Hydra CI server.
       #
       # Three layers, in the order they are named: the disk, the box
@@ -72,6 +88,8 @@
       };
 
       # The hosts, as packages, for the boxes that want to build them.
+      packages.x86_64-linux.nixos =
+        self.nixosConfigurations.nixos.config.system.build.toplevel;
       packages.x86_64-linux.hydra =
         self.nixosConfigurations.hydra.config.system.build.toplevel;
       packages.x86_64-linux.hydra-k8s =

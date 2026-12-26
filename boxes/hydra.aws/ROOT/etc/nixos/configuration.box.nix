@@ -50,15 +50,19 @@
   # the conversion replaces the whole operating system, keys and all.
   services.openssh.enable = true;
 
-  # The user the box is reached as.
+  # The users, and the key.
   #
-  # Hetzner's image has root, so the key goes in root's authorized
-  # keys and root logs in. The AWS image has no root login at all —
-  # it has ubuntu — so the key goes in ubuntu's, and ubuntu is what
-  # ssh logs in as.
+  # The AWS image puts the key-pair's public half in ROOT's
+  # authorized keys — not ubuntu's — so root is the user ssh logs in
+  # as. The ubuntu user is there for the sudo, and it gets the key
+  # too, so the box can be reached as either.
   #
-  # The conversion runs as this user, so it has to be the one the
-  # provider's image gives.
+  # Hetzner's image has no ubuntu at all, so the key goes in root's
+  # alone there.
+  users.users.root.openssh.authorizedKeys.keys = [
+    "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOG0bPah98hBG77IeymnM1Nhe9Hl4RLN1caa5PwTzdUm hydrabox-key"
+  ];
+
   users.users.ubuntu = {
     isNormalUser = true;
     extraGroups = [ "wheel" ];
@@ -66,6 +70,7 @@
       "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOG0bPah98hBG77IeymnM1Nhe9Hl4RLN1caa5PwTzdUm hydrabox-key"
     ];
   };
+
   services.openssh.settings.PermitRootLogin = "yes";
 
   environment.systemPackages = with pkgs; [

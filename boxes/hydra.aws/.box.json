@@ -32,7 +32,7 @@
     "extraOptions": {}
   },
   "ssh": {
-    "user": "ubuntu",
+    "user": "root",
     "port": 22,
     "config_host": "hydra.aws",
     "keyName": "hydrabox-key",
@@ -51,6 +51,6 @@
     "provider": "aws",
     "nixosChannel": "26.11",
     "nixosConfig": "ROOT/etc/nixos",
-    "nixosOutput": "hydra-cloudflared"
+    "nixosOutput": "nixos"
   }
 }

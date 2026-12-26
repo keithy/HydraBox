@@ -55,9 +55,13 @@ ssh: shape.Ssh = new {
     // lists them — because AWS takes the name, not the key.
     keyName = "hydrabox-key"
 
-    // The user is ubuntu, not root: the AWS image has no root login,
-    // and the conversion reaches the box as the ubuntu user.
-    user = "ubuntu"
+    // The user is root, and the AWS image is why.
+    //
+    // The key-pair's public half goes into ROOT's authorized keys on
+    // the Ubuntu image — not ubuntu's — so root is the user ssh logs
+    // in as. The ubuntu user is there for the sudo, and that is what
+    // the conversion uses for the work that needs root.
+    user = "root"
     keyFile = "~/.ssh/hydrabox-key.pem"
     port = 22
 }
@@ -115,5 +119,5 @@ meta = new Dynamic {
     //
     // The demo is published — that is the whole of it — so it takes
     // the cloudflared one.
-    nixosOutput = "hydra-cloudflared"
+    nixosOutput = "nixos"
 }
