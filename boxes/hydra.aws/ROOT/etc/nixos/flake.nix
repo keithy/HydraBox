@@ -28,10 +28,10 @@
       # The host, with nothing on it.
       #
       # The disk and the box layer, and no services. It is the floor
-      # the other outputs are built on, and it is what a box with too
-      # little memory for the services can still install — so it says
-      # whether the disk and the system are the problem, or the
-      # services.
+      # the other outputs are built on — they are this, plus their
+      # layer — and it is what a box with too little memory for the
+      # services can still install, so it says whether the disk and
+      # the system are the problem, or the services.
       nixosConfigurations.nixos = nixpkgs.lib.nixosSystem {
         system = "x86_64-linux";
         modules = [
@@ -43,14 +43,14 @@
 
       # The host: a Hydra CI server.
       #
-      # Three layers, in the order they are named: the disk, the box
-      # underneath, and the Hydra services on it.
+      # The floor, plus the Hydra services. The floor's module list is
+      # taken from the floor's own configuration, so the layers are
+      # built on one another rather than listed side by side — and a
+      # change to the floor cannot be forgotten in the layers above.
       nixosConfigurations.hydra = nixpkgs.lib.nixosSystem {
         system = "x86_64-linux";
         modules = [
-          disko.nixosModules.disko
-          ./disko.nix
-          ./configuration.box.nix
+          self.nixosConfigurations.nixos.config.nixpkgs.modules
           ./configuration.hydra.nix
         ];
       };
@@ -63,9 +63,7 @@
       nixosConfigurations.hydra-k8s = nixpkgs.lib.nixosSystem {
         system = "x86_64-linux";
         modules = [
-          disko.nixosModules.disko
-          ./disko.nix
-          ./configuration.box.nix
+          self.nixosConfigurations.nixos.config.nixpkgs.modules
           ./configuration.hydra.nix
           ./configuration.k8s.nix
         ];
@@ -79,9 +77,7 @@
       nixosConfigurations.hydra-cloudflared = nixpkgs.lib.nixosSystem {
         system = "x86_64-linux";
         modules = [
-          disko.nixosModules.disko
-          ./disko.nix
-          ./configuration.box.nix
+          self.nixosConfigurations.nixos.config.nixpkgs.modules
           ./configuration.hydra.nix
           ./configuration.cloudflared.nix
         ];

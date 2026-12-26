@@ -1,11 +1,9 @@
 /*
  * box.pkl — hydra.aws - AWS c8i.2xlarge Hydra host.
  *
- * The same host as hydra.hcloud, on AWS — but on the free tier's
- * size, because the account's free tier refuses anything else.
- * t3.small is 2 vCPU / 2GB, which is much less than the Hetzner
- * box's 16GB. Hydra wants more than that, so this box is a test of
- * the conversion rather than of Hydra.
+ * The same host as hydra.hcloud, on AWS: 8 vCPU / 16GB on x86, in
+ * London, rented, converted to NixOS, and parked rather than
+ * destroyed.
  *
  * It is a separate box because a box is not one thing with a
  * provider set on it. The shape is the provider's, the location is
@@ -13,8 +11,9 @@
  * registered in the region, not a public-key file, and the box is
  * reached as the ubuntu user rather than root.
  *
- * AWS refuses an instance that is not eligible for the account's
- * free tier, so the shape has to say what is allowed: t3.small.
+ * AWS is not free for this: the account's free tier refuses an
+ * instance that is not eligible, and the eligible types are too
+ * small for Hydra. See AWS-EXPERIMENT.md.
  *
  * The key-pair must already exist in the region:
  *   aws ec2 describe-key-pairs --region eu-west-2
@@ -40,9 +39,9 @@ import "../../bashaform/aws/_location/europe.pkl" as loc
 box: shape.HostBox = new {
     name = "hydra"
     family = "aws"
-    desc = "AWS t3.small x86 Hydra host (2 vCPU / 2GB) — the free tier's size"
+    desc = "AWS c8i.2xlarge x86 Hydra host (8 vCPU / 16GB) — parked, not destroyed"
     location = loc.eu_west_2
-    instance = shape.t3_small_ubuntu_22_04_eu_west_2
+    instance = shape.c8i_2xlarge_ubuntu_22_04_eu_west_2
 }
 
 ssh: shape.Ssh = new {
@@ -79,7 +78,7 @@ cook: shape.Cook = new {
 }
 
 meta = new Dynamic {
-    costNote = "AWS t3.small: free tier, so nothing while it runs — but 2GB is too small for Hydra, so this is a test of the conversion"
+    costNote = "AWS c8i.2xlarge: ~€0.16/hr on demand while it runs; a stopped instance is still billed, so a parked host is a snapshot"
     purpose = "Disposable large x86 Hydra CI host — parked between builds"
 
     // The size and arch the resolver matches on.
@@ -119,5 +118,5 @@ meta = new Dynamic {
     //
     // The demo is published — that is the whole of it — so it takes
     // the cloudflared one.
-    nixosOutput = "nixos"
+    nixosOutput = "hydra-cloudflared"
 }
