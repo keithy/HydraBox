@@ -36,15 +36,37 @@
 
   networking.hostName = "hydra";
 
+  # The disk, and where it is.
+  #
+  # The disko module declares the layout and defaults the device to
+  # /dev/sda, which is what Hetzner's images give. The AWS images
+  # give /dev/nvme0n1, so the box says which it has — the default is
+  # a default for a reason.
+  disko.devices.disk.disk1.device = "/dev/nvme0n1";
+
   # The host is reached over ssh, and the key is the box's own — the
   # one the provider injects and that the remote configuration uses.
   # Without it the box cannot be reached after the conversion, because
   # the conversion replaces the whole operating system, keys and all.
   services.openssh.enable = true;
+
+  # The user the box is reached as.
+  #
+  # Hetzner's image has root, so the key goes in root's authorized
+  # keys and root logs in. The AWS image has no root login at all —
+  # it has ubuntu — so the key goes in ubuntu's, and ubuntu is what
+  # ssh logs in as.
+  #
+  # The conversion runs as this user, so it has to be the one the
+  # provider's image gives.
+  users.users.ubuntu = {
+    isNormalUser = true;
+    extraGroups = [ "wheel" ];
+    openssh.authorizedKeys.keys = [
+      "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOG0bPah98hBG77IeymnM1Nhe9Hl4RLN1caa5PwTzdUm hydrabox-key"
+    ];
+  };
   services.openssh.settings.PermitRootLogin = "yes";
-  users.users.root.openssh.authorizedKeys.keys = [
-    "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOG0bPah98hBG77IeymnM1Nhe9Hl4RLN1caa5PwTzdUm hydrabox-key"
-  ];
 
   environment.systemPackages = with pkgs; [
     git

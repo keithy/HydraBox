@@ -98,6 +98,14 @@ hydrabox_host_ssh_target ()
     address="$(jq -r '.box.publicIp // empty' "$box_json" 2>/dev/null)"
     [[ -z "$address" ]] && address="$(jq -r '.ssh.hostname // empty' "$box_json" 2>/dev/null)"
 
+    # The AWS box class carries a publicIp flag, and its default is
+    # the string "true" — it says whether to have a public address,
+    # not what it is. So it is only an address when it is not a
+    # boolean.
+    if [[ "$address" == "true" || "$address" == "false" ]]; then
+        address=""
+    fi
+
     [[ -z "$host" ]] && return 1
     [[ -n "$address" ]] && host="$address"
 

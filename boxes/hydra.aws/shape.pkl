@@ -9,7 +9,7 @@
 // the submodule.
 
 import "../../bashaform/aws/lib/box.pkl" as bx
-import "../../bashaform/aws/_instance/c8i.2xlarge.ubuntu-22.04.eu-west-2.pkl" as inst
+import "../../bashaform/aws/_instance/t3.small.ubuntu-22.04.eu-west-2.pkl" as inst
 import "../../bashaform/picklebox/components/ssh.pkl" as sshM
 import "../../bashaform/picklebox/components/probe.pkl" as pbM
 import "../../bashaform/picklebox/components/cook.pkl" as cookM
@@ -19,12 +19,22 @@ typealias Ssh = sshM.Ssh
 typealias Probe = pbM.Probe
 typealias Cook = cookM.Cook
 
-// The instance: c8i.2xlarge, 8 vCPU / 16GB, x86, in eu-west-2.
+// The instance: t3.small, 2 vCPU / 2GB, x86, in eu-west-2.
 //
-// The same size as the Hetzner cx43, so the two boxes build the same
-// thing. The image is Ubuntu 22.04 rather than 24.04 — that is what
-// AWS has in the catalogue.
-c8i_2xlarge_ubuntu_22_04_eu_west_2 = inst.c8i_2xlarge_ubuntu_22_04_eu_west_2
+// This is the free tier's size, and it is what the account's free
+// tier allows: AWS refuses an instance that is not eligible, so the
+// shape has to say what is allowed.
+//
+// It is much smaller than the Hetzner box — 2GB against 16GB — and
+// Hydra wants more than that: the evaluator, the database and the web
+// interface together. So this box is a test of the conversion, not of
+// Hydra. The catalogue's own note on this shape says as much about
+// the memory the conversion needs.
+//
+// The root is twenty gibibytes and there is a ten gibibyte scratch
+// volume, because the conversion builds a root on the disk and then
+// copies it into the disk, so both are on the one volume at once.
+t3_small_ubuntu_22_04_eu_west_2 = inst.t3_small_ubuntu_22_04_eu_west_2
 
 defaults: Dynamic = new {
     resolver = "../../bashaform/picklebox/resolvers/simple-host.pkl"

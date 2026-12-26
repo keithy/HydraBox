@@ -95,6 +95,19 @@ fi
 
 key="$(jq -r '.ssh.keyFile // empty' "${box_dir}/.box.json" 2>/dev/null)"
 ssh_user="$(jq -r '.ssh.user // "root"' "${box_dir}/.box.json" 2>/dev/null)"
+
+# Where the box's user keeps its home.
+#
+# The conversion works in the user's home: the installer is unpacked
+# there, the tree is copied there, and the install log is written
+# there. Root's home is /root, but the AWS images have no root login
+# at all — they have ubuntu — and /root is not writable by anyone
+# else, so the path has to be the user's own.
+if [[ "$ssh_user" == "root" ]]; then
+    remote_home="/root"
+else
+    remote_home="/home/${ssh_user}"
+fi
 key="${key/#\~/$HOME}"
 
 if [[ ! -f "$key" ]]; then
@@ -223,9 +236,9 @@ installer_url="https://github.com/nix-community/nixos-images/releases/latest/dow
 
 if ! "$g_path" remote exec -- "
     set -e
-    mkdir -p /root/kexec
-    curl -fsSL '$installer_url' | tar -xzf - -C /root/kexec --strip-components=1
-    ls -l /root/kexec/run /root/kexec/bzImage /root/kexec/initrd
+    mkdir -p ${remote_home}/kexec
+    curl -fsSL '$installer_url' | tar -xzf - -C ${remote_home}/kexec --strip-components=1
+    ls -l ${remote_home}/kexec/run ${remote_home}/kexec/bzImage ${remote_home}/kexec/initrd
 "; then
     echo "error: could not stream the installer image" >&2
     exit 1
@@ -234,7 +247,7 @@ fi
 # The kexec: the box's kernel is replaced with the installer's.
 echo
 echo "  kexecing into the installer"
-if ! "$g_path" remote exec -- "/root/kexec/run" >/dev/null 2>&1; then
+if ! "$g_path" remote exec -- "${remote_home}/kexec/run" >/dev/null 2>&1; then
     # The connection is expected to die as the kernel is replaced.
     echo "  the connection dropped, which is what kexec does"
 fi
@@ -298,7 +311,7 @@ echo "  nixos-anywhere, from inside the installer"
 # flake, which looks like a broken configuration rather than a
 # transfer that did not happen. The tarball is either there or it is
 # not, and the conversion checks which.
-remote_flake="/root/hydrabox"
+remote_flake="${remote_home}/hydrabox"
 tarball="$(mktemp -t hydrabox-flake.XXXXXX).tar"
 trap 'rm -f "$tarball" "$tarball.gz"' EXIT
 
@@ -355,7 +368,7 @@ gzip -f "$tarball"
 if ! scp -q -i "$key" \
         -o StrictHostKeyChecking=no \
         -o UserKnownHostsFile=/dev/null \
-        "${tarball}.gz" "${ssh_user}@${address}:/root/"; then
+        "${tarball}.gz" "${ssh_user}@${address}:${remote_home}/"; then
     echo "error: could not copy the configuration to the box" >&2
     exit 1
 fi
@@ -368,7 +381,7 @@ fi
 # into the installed system.
 "$g_path" remote exec -- "
     rm -rf $remote_flake && mkdir -p $remote_flake
-    tar -C $remote_flake -xzf /root/$(basename "$tarball").gz
+    tar -C $remote_flake -xzf ${remote_home}/$(basename "$tarball").gz
 " >/dev/null 2>&1
 
 if ! "$g_path" remote exec -- "test -e $remote_flake/flake.nix" 2>/dev/null; then
@@ -390,7 +403,7 @@ echo "  the configuration is on the box at $remote_flake"
 # The output is written to a file rather than piped to tail: a pipe
 # loses the exit status, and a failed install that looks like a
 # successful one is the worst outcome.
-install_log="/root/hydrabox-install.log"
+install_log="${remote_home}/hydrabox-install.log"
 
 # The ROOT tree is copied into the installed system by nixos-anywhere's
 # --extra-files, which tars its contents into the mounted target

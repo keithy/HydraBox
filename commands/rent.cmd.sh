@@ -185,7 +185,18 @@ if [[ $launch_rc -eq 0 ]] && ! $DRYRUN; then
         # provider says so with "NOTFOUND", which is not an address,
         # so it is not taken for one. A transient API error prints a
         # third line, and that is not an address either.
-        address="$(cd "$box_dir" && "$g_path" bashaform action --ip 2>/dev/null | tail -1)"
+        # The provider's address, and the last word of it.
+        #
+        # The Hetzner provider prints the address on its own. The AWS
+        # provider prints the box's name and the address — "hydra
+        # 18.135.6.44" — because that is what it does elsewhere. So
+        # the whole line is taken and the address is the last word of
+        # it, which is the address in both cases.
+        #
+        # Taking the whole line would put "hydra 18.135.6.44" in the
+        # ssh config's Hostname, and ssh would read that as a
+        # hostname with a space in it.
+        address="$(cd "$box_dir" && "$g_path" bashaform action --ip 2>/dev/null | tail -1 | awk '{print $NF}')"
         [[ "$address" == "NOTFOUND" || "$address" == "None" ]] && address=""
         [[ "$address" == hcloud:* || "$address" == Error:* ]] && address=""
         [[ -n "$address" ]] && break
