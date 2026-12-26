@@ -62,6 +62,14 @@ let
   tunnelId = "<% ${HYDRA__CLOUDFLARE__TUNNEL_ID:-} %>";
   secretLength = "<% ${#HYDRA__CLOUDFLARE__TUNNEL_TOKEN} %>";
 
+  # The tunnel's name. It is the module's name for the tunnel, and it
+  # is also part of the unit's name — the module makes a unit called
+  # cloudflared-tunnel-<name> for each tunnel it is told about. So it
+  # is bound once, and both use it: two substitutions of the same
+  # variable could disagree, and then the layer would be overriding a
+  # unit that does not exist.
+  tunnelName = "<% ${HYDRA__CLOUDFLARE__TUNNEL_NAME:-hydra} %>";
+
   # The tunnel is configured, or it is not.
   #
   # Three things are needed: the hostname it answers on, the tunnel's
@@ -98,7 +106,7 @@ in
     # declaration would sit there and no service would be made.
     services.cloudflared.enable = true;
 
-    services.cloudflared.tunnels."<% ${HYDRA__CLOUDFLARE__TUNNEL_NAME:-hydra} %>" = {
+    services.cloudflared.tunnels.${tunnelName} = {
       # The credentials, cooked.
       #
       # The path is the one the box's tree puts them at, and the tree
@@ -123,6 +131,33 @@ in
       # faster one, and it falls back to HTTP/2 on its own.
       protocol = "auto";
       edgeIPVersion = "auto";
+    };
+
+    # The service the module made for that tunnel, with two things
+    # added.
+    #
+    # The layer is off unless the tunnel is configured, so the service
+    # exists only when the hostname, the id and the secret are all
+    # there. But the credentials file itself is not Nix-managed — it
+    # crosses with the tree — and the tree might not have been cooked.
+    # So the file might not be on the box even though the service is.
+    #
+    # Without a condition, systemd refuses to load the credential and
+    # the unit fails; and the module sets Restart=on-failure with no
+    # RestartSec, so systemd's default of a tenth of a second applies
+    # and the box spends the rest of its life failing every hundred
+    # milliseconds.
+    #
+    # With the condition, the unit is skipped, and says so once. With
+    # the delay, a failure that does happen is not a hot spin.
+    systemd.services."cloudflared-tunnel-${tunnelName}" = {
+      # The raw systemd settings, which NixOS does not have an option
+      # for: ConditionPathExists and RestartSec are systemd's own, and
+      # they go in the unit's [Service] section as they are.
+      extraConfig = ''
+        ConditionPathExists=/etc/cloudflared/hydra.json
+        RestartSec=30
+      '';
     };
   };
 }
