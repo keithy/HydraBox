@@ -11,20 +11,41 @@
 ## That keeps it out of the process list, where anything on the
 ## machine could read it.
 
-import std/[json, os, osproc, streams, strtabs]
+import std/[json, os, osproc, streams]
 
 type
-  ## How to encrypt a file: the age recipient, and the private key.
+  ## How to encrypt a file: the age recipient it already carries.
   SopsTarget* = object
     recipient*: string
-    keyFile*: string
+
+proc expandPath*(path: string): string =
+  ## A path with the home directory expanded.
+  ##
+  ## A tilde is what a person writes and what a shell resolves. This
+  ## is not a shell — the path arrives as an argument and nothing
+  ## expands it — so "~" would be looked for in the working directory
+  ## and not found.
+  ##
+  ## Only a leading "~" is expanded. A tilde in the middle of a path
+  ## is a character, not a shorthand, and "~" on its own is the home
+  ## directory.
+  if path.len == 0:
+    return path
+
+  if path == "~":
+    return getHomeDir()
+
+  if path[0] == '~' and path.len > 1 and path[1] == '/':
+    return getHomeDir() & path[1..^1]
+
+  path
 
 proc sopsRecipient*(path: string): string =
   ## The age recipient in an encrypted file.
   ##
   ## Fails when the file is not encrypted, because there is no
   ## recipient to read and no way to guess one.
-  let parsed = parseJson(readFile(path))
+  let parsed = parseJson(readFile(expandPath(path)))
 
   if not parsed.hasKey("sops"):
     raise newException(IOError,
@@ -36,19 +57,6 @@ proc sopsRecipient*(path: string): string =
       "the file is not encrypted with age: " & path)
 
   result = sops["age"][0]["recipient"].getStr
-
-proc sopsKeyFile*(): string =
-  ## The age private key to use.
-  ##
-  ## From the environment, which the estate's mise config sets. It is
-  ## the environment and not a path of our own because the key is the
-  ## estate's, and where it lives is the estate's business.
-  let key = getEnv("SOPS_AGE_KEY_FILE")
-  if key.len == 0:
-    raise newException(IOError,
-      "SOPS_AGE_KEY_FILE is not set — the age key is named by the " &
-      "estate's mise config")
-  result = key.expandFilename()
 
 proc setEncryptedValue*(path: string, index: string, value: string,
                         target: SopsTarget) =
@@ -66,7 +74,7 @@ proc setEncryptedValue*(path: string, index: string, value: string,
   let args = [
     "set",
     "--value-stdin",
-    path,
+    expandPath(path),
     index,
   ]
 
@@ -79,8 +87,11 @@ proc setEncryptedValue*(path: string, index: string, value: string,
     raise newException(IOError,
       "sops not found on the PATH — it is a mise tool")
 
-  let process = startProcess(sopsPath, args = args,
-                              env = newStringTable({"SOPS_AGE_KEY_FILE": target.keyFile}))
+  # sops is left to find its own key. It knows where the key is —
+  # from its own configuration, or from the environment the estate
+  # sets — and saying otherwise here would only be a second place
+  # that has to be right.
+  let process = startProcess(sopsPath, args = args)
   let stdin = process.inputStream
   # The value goes in as JSON, because sops parses what it is given.
   # A bare string is not valid JSON, and the quotes are what make it

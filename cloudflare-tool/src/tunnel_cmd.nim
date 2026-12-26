@@ -95,13 +95,12 @@ proc main*() =
     # The file is set, not created: sops set works on an encrypted
     # file, and the recipient comes from it.
     let target = SopsTarget(
-      recipient: sopsRecipient(sopsPath),
-      keyFile: sopsKeyFile()
+      recipient: sopsRecipient(sopsPath)
     )
 
     setEncryptedValue(sopsPath, "[\"" & escapeJsonUnquoted(keyName) & "\"]", secret, target)
 
-    echo "written to " & sopsPath & ", encrypted"
+    echo "written to " & expandPath(sopsPath) & ", encrypted"
     echo "  under " & keyName
 
   if doCreate:
