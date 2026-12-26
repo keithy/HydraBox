@@ -1,0 +1,56 @@
+{
+  "box": {
+    "name": "hydra",
+    "family": "aws",
+    "fullName": "hydra.aws",
+    "desc": "AWS c8i.2xlarge x86 Hydra host (8 vCPU / 16GB) — parked, not destroyed",
+    "provider": "aws",
+    "instanceId": "",
+    "label": "",
+    "location": {
+      "location": "eu-west-2",
+      "locationName": "Europe (London, Cardiff)",
+      "zone": "eu-west-2a",
+      "subnet": "subnet-default"
+    },
+    "instance": {
+      "shape": "c8i.2xlarge",
+      "spec": "8 vCPU.16GB.EBS-only.x86_64",
+      "docs": "https://aws.amazon.com/ec2/instance-types/c8i/",
+      "image": "ubuntu/images/hvm-ssd/ubuntu-jammy-22.04-amd64-server-*",
+      "imageId": "ami-085d46c6aeff7f010",
+      "rootVolumeGb": 40,
+      "scratchVolumeGb": 0
+    },
+    "securityGroup": "",
+    "securityGroups": "",
+    "userData": "",
+    "userDataUri": "",
+    "publicIp": "true",
+    "awsConfig": "default",
+    "awsConfigFile": "~/.aws/config",
+    "extraOptions": {}
+  },
+  "ssh": {
+    "user": "ubuntu",
+    "port": 22,
+    "config_host": "hydra.aws",
+    "keyName": "hydrabox-key",
+    "keyFile": "~/.ssh/hydrabox-key.pem"
+  },
+  "cook": {
+    "templates": "inplace-bash-tpl",
+    "infix": "-tmpl.",
+    "plate": []
+  },
+  "meta": {
+    "costNote": "AWS c8i.2xlarge: ~€0.16/hr on demand while it runs; a stopped instance is still billed, so a parked host is a snapshot",
+    "purpose": "Disposable large x86 Hydra CI host — parked between builds",
+    "size": "large",
+    "arch": "amd64",
+    "provider": "aws",
+    "nixosChannel": "26.11",
+    "nixosConfig": "ROOT/etc/nixos",
+    "nixosOutput": "hydra"
+  }
+}

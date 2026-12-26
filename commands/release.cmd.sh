@@ -55,7 +55,7 @@ source "${HYDRABOX_LIB:-${g_dir}/remote-tool/lib}/host.sh"
 boxes_dir="${HYDRABOX_BOXES:-${g_dir}/boxes}"
 boxes_dir="${boxes_dir/#\~/$HOME}"
 
-default_host="${HB_HOST:-hydra.demo}"
+default_host="${HB_HOST:-hydra.hcloud}"
 
 KEEP=false
 DESTROY=false

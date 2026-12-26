@@ -65,7 +65,7 @@ while [[ $# -gt 0 ]]; do
     shift
 done
 
-host="${want:-${HB_HOST:-hydra.demo}}"
+host="${want:-${HB_HOST:-hydra.hcloud}}"
 box_dir="${boxes_dir}/${host}"
 
 if [[ ! -d "$box_dir" ]]; then

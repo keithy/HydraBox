@@ -1,0 +1,76 @@
+%# cloudflared-hydra-tmpl.json — the tunnel's credentials.
+%#
+%# The credentials cloudflared reads. The tunnel's secret is the
+%# account's tunnel token, and it comes from the estate's secrets file
+%# by way of mise.
+%#
+%# It is a template because the token must not be in the flake: a
+%# secret in a flake is a secret in the nix store, and the store is
+%# what the snapshot keeps. The cook step renders this into
+%# cloudflared-hydra.json, beside it, and the tunnel layer points the
+%# service at that.
+%#
+%# Every value comes from the environment. The account, the tunnel's
+%# id and the hostname are this machine's, and they live in the local
+%# mise configuration — a box model holds what the box is, and an id is
+%# not that. The token lives in the estate's secrets file.
+%#
+%# The cook step is the estate's own — it renders every "*-tmpl.*" file
+%# in place, with bash-tpl — and the box's cook orthogonal declares it.
+%#
+%# ## The secret is plain text here, and that is the decision
+%#
+%# The token is not encrypted in this file, and it is not encrypted on
+%# the box either. That was considered, and this is why.
+%#
+%# A credentials file is meant to be read — cloudflared reads it, and
+%# nothing else does, because systemd hands it over as a LoadCredential
+%# and the service reads it from /run/credentials. So the secret has
+%# to be plain text at the point of use. The question was only what
+%# protects it on the way there.
+%#
+%# The tree was the thing that needed protecting, and it is protected:
+%# the token comes out of the estate's secrets file, which is SOPS
+%# encrypted with age, and the rendered file here is a build artefact
+%# that is gitignored. It never enters the tree in the clear, and it
+%# never enters the git history.
+%#
+%# The box's disk was not the thing that needed protecting. The box is
+%# rented, it is disposable, and it is destroyed — its disk is the
+%# same trust level as the box itself. A root-readable file on a host
+%# that is thrown away is not the risk that matters here.
+%#
+%# The alternatives, and what each would have cost:
+%#
+%#   * sops on the box — the estate's age private key copied onto the
+%#     box, so the estate's most sensitive file would live on a
+%#     disposable rented host. Rejected on that ground.
+%#
+%#   * sealing to the box's own ssh key, with openssl pkeyutl — the
+%#     private half copied onto the box during the conversion. It
+%#     works, and openssl is already there, but it puts a private key
+%#     on the box's disk to protect a file that the disk does not need
+%#     protecting. Rejected as cost without benefit.
+%#
+%#   * a keypair generated on the box at first boot, with the secret
+%#     sealed to its public half — the private half never leaves the
+%#     box, so there would be nothing to look after. It is the cleanest
+%#     of the three, but it needs the box to exist before the secret
+%#     can be sealed to it, which adds a step to the pipeline for a
+%#     threat the box's disposal already covers.
+%#
+%# So the secret crosses in the clear, in a file only root can read, on
+%# a host that is rented and thrown away. The encryption that matters is
+%# the one upstream of it: the secrets file, and the gitignored tree.
+%#
+%# If that changes — if the box's disk ever becomes worth protecting —
+%# this is the place to say so, and the sealing is a unit at boot that
+%# opens the sealed file into /run and the credential reads it from
+%# there.
+
+{
+  "AccountTag": "<% ${CLOUDFLARE__ACCOUNT_ID:-} %>",
+  "TunnelID": "<% ${HYDRA__CLOUDFLARE__TUNNEL_ID:-} %>",
+  "TunnelName": "<% ${HYDRA__CLOUDFLARE__TUNNEL_NAME:-hydra} %>",
+  "TunnelSecret": "<% ${HYDRA__CLOUDFLARE__TUNNEL_TOKEN:-} %>"
+}

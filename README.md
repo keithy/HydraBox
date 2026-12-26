@@ -63,15 +63,23 @@ ssh-keygen -t ed25519 -f ~/.ssh/hydrabox-key.pem -N "" -C hydrabox-key
 hcloud ssh-key create --name hydrabox-key --public-key "$(cat ~/.ssh/hydrabox-key.pem.pub)"
 ```
 
-**Then give it a box.** `boxes/hydra.demo` is a Hetzner cx43 in
-Nuremberg, and it is a *model* — the shape, the size and where it
-sits. Copy it and change it:
+**Then give it a box.** `boxes/hydra.hcloud` is a Hetzner cx43 in
+Nuremberg, and `boxes/hydra.aws` is the same size on AWS. Each is a
+*model* — the shape, the size, where it sits, and the key it is
+reached with. Copy the one for your cloud and change it:
 
 ```bash
 cd boxes
-cp -R hydra.demo mybox.lab
-cd mybox.lab
+cp -R hydra.hcloud mybox.hcloud
+cd mybox.hcloud
 ```
+
+**A box is not one thing with a provider set on it.** The shape is
+the provider's, the location is the provider's, and so is the key:
+AWS takes an EC2 key-pair registered in the region rather than a
+public-key file, and the box is reached as the `ubuntu` user rather
+than `root`. So the family says which cloud — `hcloud` or `aws` —
+and each cloud has its own box.
 
 A box needs a name of its own, because a host is reached by the name
 it is given:
@@ -167,20 +175,35 @@ nothing to clone.
 
 ## The box
 
-`hydra.demo` — a Hetzner cx43, 8 vCPU / 16GB, in Nuremberg. It is a
+`hydra.hcloud` — a Hetzner cx43, 8 vCPU / 16GB, in Nuremberg. It is a
 named box, not a throwaway: the estate's naming, the name and the
 family.
 
 ```
-cd boxes/hydra.demo
+cd boxes/hydra.hcloud
 hb rent --confirm
 hb convert --confirm
 hb build --confirm
 ```
 
-**It is the demo.** The family is `demo` for the same reason
-`micro.demo`'s is: it is the demonstration instance of the tool, and
-it is not anybody's own box.
+**The family is the cloud** — `hcloud` for Hetzner, `aws` for AWS:
+
+```
+cd boxes/hydra.aws
+hb rent --confirm
+hb convert --confirm
+hb build --confirm
+```
+
+**The AWS box wants an EC2 key-pair**, which must already exist in the
+region:
+
+```bash
+aws ec2 describe-key-pairs --region eu-west-2
+```
+
+**And it is dearer** — about €0.16/hr against €0.026 — and AWS has no
+shared-CPU line to fall back on.
 
 The estate runs its own Hydra host — its own instance, with its own
 name, its own Cloudflare tunnel and its own secrets. This one is what

@@ -1,0 +1,82 @@
+# The HydraBox host, as a flake.
+#
+# nixos-anywhere installs this onto the box over ssh: it partitions the
+# disk with disko, and then installs this configuration. So the flake
+# is the whole host — the disk and the system together.
+#
+# The configuration is the *host's*, not the project's. It says what
+# the host is — a Hydra CI server — and not what it builds. The
+# project's own flake is what Hydra builds.
+
+{
+  description = "HydraBox — the Hydra CI host";
+
+  inputs = {
+    nixpkgs.url = "github:NixOS/nixpkgs/nixos-26.11";
+    disko.url = "github:nix-community/disko";
+    disko.inputs.nixpkgs.follows = "nixpkgs";
+  };
+
+  outputs =
+    {
+      self,
+      nixpkgs,
+      disko,
+      ...
+    }:
+    {
+      # The host: a Hydra CI server.
+      #
+      # Three layers, in the order they are named: the disk, the box
+      # underneath, and the Hydra services on it.
+      nixosConfigurations.hydra = nixpkgs.lib.nixosSystem {
+        system = "x86_64-linux";
+        modules = [
+          disko.nixosModules.disko
+          ./disko.nix
+          ./configuration.box.nix
+          ./configuration.hydra.nix
+        ];
+      };
+
+      # The host, as a Kubernetes node as well.
+      #
+      # The same host, with the Kubernetes layer added. It is opt-in:
+      # the box names the output it wants, in its meta, and this is
+      # the one that has Kubernetes in it.
+      nixosConfigurations.hydra-k8s = nixpkgs.lib.nixosSystem {
+        system = "x86_64-linux";
+        modules = [
+          disko.nixosModules.disko
+          ./disko.nix
+          ./configuration.box.nix
+          ./configuration.hydra.nix
+          ./configuration.k8s.nix
+        ];
+      };
+
+      # The host, published through a Cloudflare tunnel.
+      #
+      # The same host, with the tunnel layer added. It is opt-in: the
+      # box names the output it wants, in its meta, and this is the
+      # one that has a tunnel in it.
+      nixosConfigurations.hydra-tunnel = nixpkgs.lib.nixosSystem {
+        system = "x86_64-linux";
+        modules = [
+          disko.nixosModules.disko
+          ./disko.nix
+          ./configuration.box.nix
+          ./configuration.hydra.nix
+          ./configuration.tunnel.nix
+        ];
+      };
+
+      # The hosts, as packages, for the boxes that want to build them.
+      packages.x86_64-linux.hydra =
+        self.nixosConfigurations.hydra.config.system.build.toplevel;
+      packages.x86_64-linux.hydra-k8s =
+        self.nixosConfigurations.hydra-k8s.config.system.build.toplevel;
+      packages.x86_64-linux.hydra-tunnel =
+        self.nixosConfigurations.hydra-tunnel.config.system.build.toplevel;
+    };
+}

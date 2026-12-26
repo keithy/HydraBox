@@ -1,0 +1,35 @@
+// Per-box shape facade re-export.
+//
+// The AWS provider has no facade.pkl of its own (the OCI provider
+// does), so the box names the types and constants it needs directly.
+// See ../examples-hc/micro.demo/shape.pkl for the same pattern.
+//
+// The path here is relative to the box directory, which is
+// HydraBox/boxes/<name> — so ../../bashaform is HydraBox/bashaform,
+// the submodule.
+
+import "../../bashaform/aws/lib/box.pkl" as bx
+import "../../bashaform/aws/_instance/c8i.2xlarge.ubuntu-22.04.eu-west-2.pkl" as inst
+import "../../bashaform/picklebox/components/ssh.pkl" as sshM
+import "../../bashaform/picklebox/components/probe.pkl" as pbM
+import "../../bashaform/picklebox/components/cook.pkl" as cookM
+
+typealias HostBox = bx.AwsBox
+typealias Ssh = sshM.Ssh
+typealias Probe = pbM.Probe
+typealias Cook = cookM.Cook
+
+// The instance: c8i.2xlarge, 8 vCPU / 16GB, x86, in eu-west-2.
+//
+// The same size as the Hetzner cx43, so the two boxes build the same
+// thing. The image is Ubuntu 22.04 rather than 24.04 — that is what
+// AWS has in the catalogue.
+c8i_2xlarge_ubuntu_22_04_eu_west_2 = inst.c8i_2xlarge_ubuntu_22_04_eu_west_2
+
+defaults: Dynamic = new {
+    resolver = "../../bashaform/picklebox/resolvers/simple-host.pkl"
+    probe = new Probe {
+        from { "/etc"; "/boot/.box.json" }
+        to = "(probed)"
+    }
+}

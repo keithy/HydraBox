@@ -54,7 +54,7 @@ source "${HYDRABOX_LIB:-${g_dir}/remote-tool/lib}/cook.sh"
 boxes_dir="${HYDRABOX_BOXES:-${g_dir}/boxes}"
 boxes_dir="${boxes_dir/#\~/$HOME}"
 
-default_host="${HB_HOST:-hydra.demo}"
+default_host="${HB_HOST:-hydra.hcloud}"
 
 want=""
 while [[ $# -gt 0 ]]; do
@@ -94,6 +94,7 @@ if [[ -z "$address" ]]; then
 fi
 
 key="$(jq -r '.ssh.keyFile // empty' "${box_dir}/.box.json" 2>/dev/null)"
+ssh_user="$(jq -r '.ssh.user // "root"' "${box_dir}/.box.json" 2>/dev/null)"
 key="${key/#\~/$HOME}"
 
 if [[ ! -f "$key" ]]; then
@@ -198,11 +199,23 @@ echo "  streaming the prebuilt NixOS installer, and kexecing into it"
 # ssh, so the download and the unpack are run on the box.
 installer_url="https://github.com/nix-community/nixos-images/releases/latest/download/nixos-kexec-installer-noninteractive-x86_64-linux.tar.gz"
 
-case "$(uname -m)" in
-    x86_64) arch_suffix="x86_64-linux" ;;
-    aarch64|arm64) arch_suffix="aarch64-linux" ;;
+# The architecture is the BOX's, not this machine's.
+#
+# The local machine is often not the box's architecture — an arm64
+# laptop renting an x86_64 host is the ordinary case — and the
+# installer image has to be the box's, or the box will not boot it.
+#
+# The box says which it is, in its meta. The instance's shape says it
+# too, and the two are the same thing said twice; the meta is what
+# the resolver matches on, so it is the one to read.
+box_arch="$(jq -r '.meta.arch // empty' "${box_dir}/.box.json" 2>/dev/null)"
+
+case "$box_arch" in
+    amd64|x86_64) arch_suffix="x86_64-linux" ;;
+    arm64|aarch64) arch_suffix="aarch64-linux" ;;
     *)
-        echo "error: unsupported architecture: $(uname -m)" >&2
+        echo "error: the box does not say what architecture it is" >&2
+        echo "  meta.arch is amd64 or arm64" >&2
         exit 1
         ;;
 esac
@@ -342,7 +355,7 @@ gzip -f "$tarball"
 if ! scp -q -i "$key" \
         -o StrictHostKeyChecking=no \
         -o UserKnownHostsFile=/dev/null \
-        "${tarball}.gz" "root@${address}:/root/"; then
+        "${tarball}.gz" "${ssh_user}@${address}:/root/"; then
     echo "error: could not copy the configuration to the box" >&2
     exit 1
 fi
@@ -394,7 +407,7 @@ extra_files="--extra-files ${remote_flake}"
 "$g_path" remote exec -- "
     nix run github:nix-community/nixos-anywhere -- \
         --flake ${remote_flake}/${flake_path}#${output} \
-        --target-host root@127.0.0.1 \
+        --target-host ${ssh_user}@127.0.0.1 \
         --phases disko,install \
         ${extra_files} \
         --generate-hardware-config nixos-generate-config ./hardware-configuration.nix \

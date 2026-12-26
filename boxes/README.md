@@ -10,7 +10,7 @@ The naming is `<name>.<family>`, the estate's own:
 - **name** — the box's own name
 - **family** — the family it belongs to
 
-`hydra.demo` is the demonstration instance: the family is `demo` for
+`hydra.hcloud` is the demonstration instance: the family is `demo` for
 the same reason `micro.demo`'s is. The estate runs its own Hydra
 host, with its own name and its own secrets; this one is what
 everybody who installs HydraBox starts with.
@@ -138,7 +138,7 @@ checkout, branch switch and re-clone unchanged.
 **When you change `box.pkl`, regenerate it:**
 
 ```bash
-cd boxes/hydra.demo && bf hetzner box
+cd boxes/hydra.hcloud && bf hetzner box
 ```
 
 Both commands rewrite `.box.json` in place. The regeneration is
@@ -194,7 +194,7 @@ IP locally — it reads it from the API on demand. The local record is
 the box's ssh config, and `bf update-ip` writes the address into it:
 
 ```bash
-cd boxes/hydra.demo && bf update-ip
+cd boxes/hydra.hcloud && bf update-ip
 ```
 
 That rewrites the `HostName` line of every `*.ssh_config` in the box

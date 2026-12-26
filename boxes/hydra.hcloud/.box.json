@@ -1,8 +1,8 @@
 {
   "box": {
     "name": "hydra",
-    "family": "demo",
-    "fullName": "hydra.demo",
+    "family": "hcloud",
+    "fullName": "hydra.hcloud",
     "desc": "Hetzner cx43 x86 Hydra host (8 vCPU / 16GB) — parked, not destroyed",
     "provider": "hetzner",
     "instanceId": "",
@@ -26,7 +26,7 @@
   "ssh": {
     "user": "root",
     "port": 22,
-    "config_host": "hydra.demo",
+    "config_host": "hydra.hcloud",
     "keyName": "hydrabox-key",
     "keyFile": "~/.ssh/hydrabox-key.pem"
   },

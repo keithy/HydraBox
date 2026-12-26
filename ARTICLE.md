@@ -152,7 +152,7 @@ provider's image happened to leave behind.
 
 HydraBox does not. The disk is written from a declaration:
 
-```nix title="boxes/hydra.demo/ROOT/etc/nixos/disko.nix"
+```nix title="boxes/hydra.hcloud/ROOT/etc/nixos/disko.nix"
 disko.devices.disk.disk1 = {
   device = lib.mkDefault "/dev/sda";
   type = "disk";
@@ -198,7 +198,7 @@ described, and the declaration is a file you can read.
 The Hydra services are not scripted into the host. They are declared
 in the host's NixOS configuration:
 
-```nix title="boxes/hydra.demo/ROOT/etc/nixos/configuration.hydra.nix"
+```nix title="boxes/hydra.hcloud/ROOT/etc/nixos/configuration.hydra.nix"
 services.hydra.enable = true;
 services.hydra.ws.enable = true;
 services.hydra-builder.enable = true;

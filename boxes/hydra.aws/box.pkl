@@ -1,0 +1,115 @@
+/*
+ * box.pkl — hydra.aws - AWS c8i.2xlarge Hydra host.
+ *
+ * The same host as hydra.hcloud, on AWS: 8 vCPU / 16GB on x86, in
+ * London, rented, converted to NixOS, and parked rather than
+ * destroyed.
+ *
+ * It is a separate box because a box is not one thing with a
+ * provider set on it. The shape is the provider's, the location is
+ * the provider's, and so is the key: AWS uses an EC2 key-pair
+ * registered in the region, not a public-key file, and the box is
+ * reached as the ubuntu user rather than root.
+ *
+ * c8i.2xlarge is the same size as the Hetzner cx43, so the two
+ * build the same thing. AWS is dearer — about €0.16/hr against
+ * €0.026 — and it has no shared-CPU line to fall back on.
+ *
+ * The key-pair must already exist in the region:
+ *   aws ec2 describe-key-pairs --region eu-west-2
+ *
+ * Launch:
+ *   cd ~/code/HydraBox/boxes/hydra.aws
+ *   hb rent                      # dry-run
+ *   hb rent --confirm            # actually launch
+ *
+ * Convert to NixOS:
+ *   hb convert --confirm
+ *
+ * Park:
+ *   hb park --confirm
+ *
+ * Unpark:
+ *   hb resume --confirm
+ */
+
+import "shape.pkl" as shape
+import "../../bashaform/aws/_location/europe.pkl" as loc
+
+box: shape.HostBox = new {
+    name = "hydra"
+    family = "aws"
+    desc = "AWS c8i.2xlarge x86 Hydra host (8 vCPU / 16GB) — parked, not destroyed"
+    location = loc.eu_west_2
+    instance = shape.c8i_2xlarge_ubuntu_22_04_eu_west_2
+}
+
+ssh: shape.Ssh = new {
+    // The name ssh reaches the host by: hydra.aws, the same way the
+    // estate's other boxes are named — the name and the family.
+    config_host = "hydra.aws"
+
+    // The key-pair's name, as EC2 knows it. It must already exist in
+    // the region — `aws ec2 describe-key-pairs --region eu-west-2`
+    // lists them — because AWS takes the name, not the key.
+    keyName = "hydrabox-key"
+
+    // The user is ubuntu, not root: the AWS image has no root login,
+    // and the conversion reaches the box as the ubuntu user.
+    user = "ubuntu"
+    keyFile = "~/.ssh/hydrabox-key.pem"
+    port = 22
+}
+
+// Cook the box's tree before it is synced.
+//
+// The tunnel's credentials are a template, and they are rendered from
+// the estate's secrets file into this box's tree. The token is not in
+// the flake: a secret in a flake is a secret in the nix store.
+//
+// The render is the estate's own — bash-tpl, in place, with the box
+// dir as the working directory.
+cook: shape.Cook = new {
+    templates = "inplace-bash-tpl"
+}
+
+meta = new Dynamic {
+    costNote = "AWS c8i.2xlarge: ~€0.16/hr on demand while it runs; a stopped instance is still billed, so a parked host is a snapshot"
+    purpose = "Disposable large x86 Hydra CI host — parked between builds"
+
+    // The size and arch the resolver matches on.
+    size = "large"
+    arch = "amd64"
+    provider = "aws"
+
+    // The NixOS release the host is converted to.
+    nixosChannel = "26.11"
+
+    // Where this box's NixOS configuration lives.
+    //
+    // It is under the ROOT tree, in the place the estate keeps a
+    // host's configuration: /etc/nixos. The ROOT tree is what
+    // becomes the system's root, so the path in it is the path on
+    // the box.
+    //
+    // The conversion reads it from here rather than assuming a path,
+    // so a second box brings its own configuration with it.
+    nixosConfig = "ROOT/etc/nixos"
+
+    // Which host in that flake is this box.
+    //
+    // The flake may declare more than one — a host and its
+    // variations — and this says which one this box is. It is the
+    // output the conversion installs: nixos-anywhere is given the
+    // flake and this name, and installs that configuration.
+    //
+    // The flake offers three:
+    //
+    //   hydra         the Hydra CI server, and nothing else
+    //   hydra-k8s     the same, with the Kubernetes layer as well
+    //   hydra-tunnel  the same, published through a Cloudflare tunnel
+    //
+    // So the Kubernetes layer and the tunnel are opt-in, and this is
+    // the switch.
+    nixosOutput = "hydra"
+}
