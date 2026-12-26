@@ -41,20 +41,49 @@ let
   # is cooked in from the environment — the local mise configuration.
   hostname = "<% ${HYDRA__CLOUDFLARE__TUNNEL_HOSTNAME:-} %>";
 
-  # A tunnel with no hostname has no ingress rule to match, and an
-  # empty key is not one.
+  # The tunnel's id, and whether its secret was given.
   #
-  # So the layer is off without one. The module is not optional — it
-  # is enabled, and it makes a service for every tunnel it is told
-  # about — so the tunnel is the thing that is optional, and this is
-  # where it is opted out.
+  # The id is cooked into the credentials file, and the file is what
+  # the service reads — but a file that is not there, or a file with
+  # nothing in it, is a service that cannot work. So the id is read
+  # here too.
+  #
+  # The secret is NOT read here. It is a secret, and this file is in
+  # the flake, and a secret in a flake is a secret in the nix store.
+  # What is read is its LENGTH — which is a number, and not a secret.
+  #
+  # And the length is the whole of it: Cloudflare's secret is
+  # forty-four characters, base64 of thirty-two random bytes, and
+  # anything else is refused. So a length of forty-four says the
+  # secret was set and is the right size.
+  #
+  # Nix cannot read the tree's files, so this is the only way the
+  # layer can know whether the box was configured at all.
+  tunnelId = "<% ${HYDRA__CLOUDFLARE__TUNNEL_ID:-} %>";
+  secretLength = "<% ${#HYDRA__CLOUDFLARE__TUNNEL_TOKEN} %>";
+
+  # The tunnel is configured, or it is not.
+  #
+  # Three things are needed: the hostname it answers on, the tunnel's
+  # id, and its secret. Without the hostname there is no ingress
+  # rule to match, and an empty key is not one. Without the id there
+  # is no tunnel to connect to. And without the secret there is
+  # nothing to authenticate with — which is checked by its length,
+  # because the secret itself must not be in here.
+  #
+  # So the layer is off unless all three are there. The module is not
+  # optional — it is enabled, and it makes a service for every tunnel
+  # it is told about — so the tunnel is the thing that is optional,
+  # and this is where it is opted out.
   #
   # The box names the output it wants, and the plain output has no
   # cloudflared in it at all. So this is only reached by a box that
-  # asked for one and did not say what it answers on — and a box that
-  # asked for one and said nothing gets no service, rather than a
-  # service that cannot work.
-  enabled = hostname != "";
+  # asked for one. And a box that asked for one and was not given a
+  # hostname, an id or a secret gets no service at all — rather than
+  # a service that cannot work, failing every tenth of a second for
+  # as long as the box is up.
+  configured = hostname != "" && tunnelId != "" && secretLength == "44";
+  enabled = configured;
 in
 {
   # --- the tunnel -------------------------------------------------------
