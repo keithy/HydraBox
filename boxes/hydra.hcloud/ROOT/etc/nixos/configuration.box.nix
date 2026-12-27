@@ -56,6 +56,22 @@
   ];
   services.openssh.settings.PermitRootLogin = "yes";
 
+  # Zram — compressed swap in RAM.
+  #
+  # The estate's boxes have it in their ply, and it is the same
+  # answer here: a machine that is short of memory is better with
+  # compressed swap than with none, because the pages it swaps are
+  # mostly compressible.
+  #
+  # The priority is raised because the default of 5 is lower than a
+  # disk swap's, and the option says it should be higher — so that
+  # the zram is filled before the disk is. A box that has both would
+  # otherwise swap to the disk first, which is the slower of the two.
+  zramSwap = {
+    enable = true;
+    priority = 100;
+  };
+
   environment.systemPackages = with pkgs; [
     git
     jq
