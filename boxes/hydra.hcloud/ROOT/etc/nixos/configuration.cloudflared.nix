@@ -40,57 +40,29 @@
 # whichever machine is evaluating: the tree on this machine, or the
 # tree on the box.
 
-{ config, pkgs, lib, self, ... }:
+{ config, pkgs, lib, ... }:
 
 let
-  # The tunnel's credentials, read from the file the cook rendered.
+  # The tunnel's details, read from the tree.
   #
-  # The file is the JSON the service itself reads, at
-  # /etc/cloudflared/hydra.json on the box. So the layer and the
-  # service are told the same thing by the same file, and there is
-  # one place the tunnel's details live.
+  # The hostname it answers on, its name, and the length of its
+  # secret. They are read from hydra-tmpl.json — the credentials'
+  # TEMPLATE, which is tracked, so Nix may copy it into the store.
   #
-  # It is read at evaluation time rather than cooked into this file,
-  # because the credentials hold the secret, and a secret in a flake
-  # is a secret in the nix store — where anyone with the store can
-  # read it, and the store is what the snapshot keeps.
+  # The template is what carries them as plain values, and the secret
+  # as a placeholder. So what is read here is the tunnel's details
+  # and a number, and never the secret: the secret's value is not in
+  # the template at all — it is rendered into the credentials, which
+  # are not tracked and which Nix never reads.
   #
-  # So the secret is read here, but only its LENGTH — which is a
-  # number, and not a secret. And the length is the whole of it:
-  # Cloudflare's secret is forty-four characters, base64 of thirty-two
-  # random bytes, and anything else is refused. So a length of
-  # forty-four says the secret was set and is the right size.
-  #
-  # The rest of it — the account, the tunnel's id and the hostname —
-  # is not secret, and it is read from the same file.
-  #
-  # Nix reads it as a path, and the path is relative to this file,
-  # so it works wherever the flake is: in the tree on this machine, and
-  # in the tree on the box.
-  #
-  # And it is read as a STRING, not as a path literal — which matters.
-  # A path literal is copied into the nix store, and the store is what
-  # the snapshot keeps, so the secret would be in it. A string is read
-  # where it lies, and nothing is copied. So the file is read in place
-  # and the secret does not enter the store.
-  #
-  # The path is self's own source, so it is the tree's path on
-  # whichever machine is evaluating — the tree on this machine, or the
-  # tree on the box.
-  credentialsPath = self.outPath + "/../cloudflared/hydra.json";
-  credentials = builtins.fromJSON (builtins.readFile credentialsPath);
+  # And it has to be the template. Nix in pure mode can only read
+  # what is in the store, so the credentials — which must not be in
+  # the store — cannot be read at all. The template can, because it is
+  # tracked, and its secret is a placeholder.
+  details = builtins.fromJSON (builtins.readFile ../cloudflared/hydra-tmpl.json);
 
-  # Only the three values that are not secret, taken out of the
-  # parsed file and bound on their own.
-  #
-  # The parsed file holds the secret, and it is dropped here — what
-  # is left is the hostname, the tunnel's id and the tunnel's name,
-  # and a number that is the length of the secret. Nothing that
-  # carries the secret's value is bound, so nothing that carries it
-  # can reach the store.
-  hostname = credentials.Hostname;
-  tunnelId = credentials.TunnelID;
-  tunnelName = credentials.TunnelName;
+  hostname = details.Hostname;
+  tunnelName = details.TunnelName;
 
   # The secret's length, and nothing else of it.
   #
@@ -99,7 +71,7 @@ let
   # of thirty-two random bytes, and anything else is refused. So a
   # length of forty-four says the secret was set and is the right
   # size.
-  secretLength = toString (builtins.stringLength credentials.TunnelSecret);
+  secretLength = details.SecretLength;
 
   # The tunnel is configured, or it is not.
   #
@@ -121,7 +93,7 @@ let
   # hostname, an id or a secret gets no service at all — rather than
   # a service that cannot work, failing every tenth of a second for
   # as long as the box is up.
-  configured = hostname != "" && tunnelId != "" && secretLength == "44";
+  configured = hostname != "" && secretLength == "44";
   enabled = configured;
 in
 {

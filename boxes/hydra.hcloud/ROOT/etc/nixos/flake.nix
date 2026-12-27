@@ -96,7 +96,7 @@
         # the tree is, and "this flake's own directory" is the answer
         # that works on whichever machine is evaluating: the tree on
         # this machine, or the tree on the box.
-        specialArgs = { inherit disko self; };
+        specialArgs = { inherit disko; };
       };
 
       # The hosts, as packages, for the boxes that want to build them.
