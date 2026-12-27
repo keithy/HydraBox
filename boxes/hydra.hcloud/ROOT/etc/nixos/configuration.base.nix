@@ -90,7 +90,7 @@
   # It is /etc/nixos, because that is where the box's configuration
   # is — it is the tree that becomes the system's root — and that is
   # what somebody ssh'ing into the box wants to read.
-  users.users.root.loginShell = pkgs.bashInteractive;
+  users.users.root.shell = pkgs.bashInteractive;
 
   environment.etc."profile.d/box.sh".source = ''
     if [ -f /etc/profile ]; then

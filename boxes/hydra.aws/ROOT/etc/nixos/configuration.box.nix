@@ -13,7 +13,7 @@
 # provider reuses the address, so nothing here may assume it is the
 # machine that was there before.
 
-{ config, pkgs, lib, modulesPath, ... }:
+{ config, pkgs, lib, modulesPath, disko, ... }:
 
 {
   # The hardware, from the profile rather than from a generated file.
@@ -30,8 +30,20 @@
   # virtio devices, and it is what the nixos-anywhere examples use
   # for the same reason.
   imports = [
+    # The disk.
+    #
+    # The disko module, and the layer that says what this box's disk
+    # is. They are here, in the floor, because the disk belongs to the
+    # box — it is what the box is, as a machine — and because the
+    # layers above take the box's module list, so a layer that is not
+    # in the floor is a layer nothing inherits.
+    #
+    # The module is the disko input's, so the flake passes it in: it
+    # is a flake input, and a module cannot reach one on its own.
     (modulesPath + "/installer/scan/not-detected.nix")
     (modulesPath + "/profiles/qemu-guest.nix")
+    disko.nixosModules.disko
+    ./disko.nix
   ];
 
   networking.hostName = "hydra";

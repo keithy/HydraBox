@@ -38,11 +38,13 @@
       # names its own layers the same way.
       nixosConfigurations.box = nixpkgs.lib.nixosSystem {
         system = "x86_64-linux";
-        modules = [
-          disko.nixosModules.disko
-          ./disko.nix
-          ./configuration.box.nix
-        ];
+        modules = [ ./configuration.box.nix ];
+        # The disko input, for the box layer.
+        #
+        # The disko module is the input's own, and a module cannot
+        # reach a flake input — so it is passed in, and the box layer
+        # imports it.
+        specialArgs = { inherit disko; };
       };
 
       # The host, with what every host of this kind has on it.
@@ -57,12 +59,14 @@
       nixosConfigurations.base = nixpkgs.lib.nixosSystem {
         system = "x86_64-linux";
         modules = [ ./configuration.base.nix ];
+        specialArgs = { inherit disko; };
       };
 
       # The host: a Hydra CI server.
       nixosConfigurations.hydra = nixpkgs.lib.nixosSystem {
         system = "x86_64-linux";
         modules = [ ./configuration.hydra.nix ];
+        specialArgs = { inherit disko; };
       };
 
       # The host, as a Kubernetes node as well.
@@ -73,6 +77,7 @@
       nixosConfigurations.hydra-k8s = nixpkgs.lib.nixosSystem {
         system = "x86_64-linux";
         modules = [ ./configuration.k8s.nix ];
+        specialArgs = { inherit disko; };
       };
 
       # The host, published through a Cloudflare tunnel.
@@ -91,7 +96,7 @@
         # the tree is, and "this flake's own directory" is the answer
         # that works on whichever machine is evaluating: the tree on
         # this machine, or the tree on the box.
-        specialArgs = { inherit self; };
+        specialArgs = { inherit disko self; };
       };
 
       # The hosts, as packages, for the boxes that want to build them.
