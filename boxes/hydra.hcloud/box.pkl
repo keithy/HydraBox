@@ -97,11 +97,13 @@ meta = new Dynamic {
     // output the conversion installs: nixos-anywhere is given the
     // flake and this name, and installs that configuration.
     //
-    // The flake offers four:
+    // The flake offers five:
     //
     //   box               the box itself — the disk and the machine,
-    //                      and no services
-    //   hydra              the box, with the Hydra CI server on it
+    //                      and nothing else
+    //   base               the box, with what every host of this kind
+    //                      has on it — the packages and the diagnostics
+    //   hydra              the base, with the Hydra CI server on it
     //   hydra-k8s          the same, with the Kubernetes layer as well
     //   hydra-cloudflared  the same, published through a Cloudflare tunnel
     //

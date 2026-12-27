@@ -72,12 +72,6 @@
     priority = 100;
   };
 
-  environment.systemPackages = with pkgs; [
-    git
-    jq
-    curl
-  ];
-
   # --- the module's own bookkeeping -----------------------------------
 
   system.stateVersion = "26.11";
