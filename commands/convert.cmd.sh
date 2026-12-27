@@ -100,9 +100,8 @@ ssh_user="$(jq -r '.ssh.user // "root"' "${box_dir}/.box.json" 2>/dev/null)"
 #
 # The conversion works in the user's home: the installer is unpacked
 # there, the tree is copied there, and the install log is written
-# there. Root's home is /root, but the AWS images have no root login
-# at all — they have ubuntu — and /root is not writable by anyone
-# else, so the path has to be the user's own.
+# there. So the path is the user's own rather than /root, which only
+# root can write to.
 if [[ "$ssh_user" == "root" ]]; then
     remote_home="/root"
     remote_sudo=""
@@ -111,9 +110,8 @@ else
     # The user is not root, so the work that needs root is done with
     # sudo.
     #
-    # The AWS images have no root login at all — they have ubuntu —
-    # and the conversion needs root for the kexec, for the disk, and
-    # for the install. On Hetzner the user is root and this is empty.
+    # The conversion needs root for the kexec, for the disk, and for
+    # the install. Where the user is root, this is empty.
     remote_sudo="sudo -n"
 fi
 key="${key/#\~/$HOME}"
@@ -387,38 +385,6 @@ fi
 # It is unpacked on the installer, because nixos-anywhere reads the
 # flake from there, and it is the same tree that nixos-anywhere copies
 # into the installed system.
-# The swap, on the scratch volume.
-#
-# The installer runs from RAM, and so does the nix store — it is tmpfs,
-# and tmpfs cannot be swapped. So a box with little memory runs out
-# while nix is building, and the kernel's OOM killer takes it.
-#
-# A swapfile on the scratch volume fixes that: the disk is not in use
-# while the installer runs, and the scratch volume is exactly the
-# volume that is attached for the build.
-#
-# The scratch volume is attached raw — no filesystem — so it is
-# formatted and mounted here, and the swapfile goes on it.
-#
-# zswap is already on in the installer — the kexec command line has
-# zswap.enabled=1 with zstd — so the swap is compressed, and four
-# gigabytes of it behaves like rather more.
-"$g_path" remote exec -- "
-    set -e
-    if [ -b /dev/nvme1n1 ] && ! swapon --show | grep -q nvme1n1; then
-        mkdir -p /scratch
-        mountpoint -q /scratch || {
-            mkfs.ext4 -q /dev/nvme1n1
-            mount /dev/nvme1n1 /scratch
-        }
-        fallocate -l 4G /scratch/swapfile
-        chmod 600 /scratch/swapfile
-        mkswap /scratch/swapfile >/dev/null
-        swapon /scratch/swapfile
-        echo '  the scratch volume is now swap'
-    fi
-" >/dev/null 2>&1
-
 "$g_path" remote exec -- "
     rm -rf $remote_flake && mkdir -p $remote_flake
     tar -C $remote_flake -xzf ${remote_home}/$(basename "$tarball").gz
@@ -462,16 +428,14 @@ install_log="${remote_home}/hydrabox-install.log"
 extra_files="--extra-files ${remote_flake}"
 
 # The install writes the disk and installs the system, so it is run
-# as root. On Hetzner the user is root and this is empty; on AWS the
-# user is ubuntu, and the installer gives that user passwordless
-# sudo.
+# as root. Where the box's user is root this is empty; where it is
+# not, the sudo is the user's own.
 "$g_path" remote exec -- "
     ${remote_sudo} nix run github:nix-community/nixos-anywhere -- \
         --flake ${remote_flake}/${flake_path}#${output} \
         --target-host ${ssh_user}@127.0.0.1 \
         --phases disko,install \
         ${extra_files} \
-        --no-disko-deps \
         --generate-hardware-config nixos-generate-config ./hardware-configuration.nix \
         > ${install_log} 2>&1
 " >/dev/null 2>&1
