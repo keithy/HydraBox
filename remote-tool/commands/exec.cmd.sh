@@ -64,6 +64,27 @@ remote_ssh_options ssh_options "${REMOTE_KEY:-}" || exit 1
 # The command, for the message. The framework's IFS is newline-and-tab,
 # so "${args[*]}" would join the words with newlines — the display is
 # joined with a space explicitly.
+#
+# And the command itself is run as one argument.
+#
+# The framework splits a command on newlines, so a command given as
+# several lines arrives as one argument per line, and each line is
+# run as a command of its own. That is right for a list of things to
+# do, and wrong for a command that is one thing written over several
+# lines — the second line is run on its own, and a line that starts
+# with an option is read as an option of the command rather than as
+# part of it.
+#
+# So the command is joined into one argument here, with the lines
+# separated by semicolons, and that is what is run.
+if [[ ${#args[@]} -gt 1 ]]; then
+    command_text=""
+    for arg in "${args[@]}"; do
+        command_text+="${arg}; "
+    done
+    args=("${command_text%; }")
+fi
+
 display_args="${args[*]}"
 display_args="${display_args//$'\n'/ }"
 

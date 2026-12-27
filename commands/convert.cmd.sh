@@ -240,12 +240,10 @@ case "$box_arch" in
 esac
 installer_url="https://github.com/nix-community/nixos-images/releases/latest/download/nixos-kexec-installer-noninteractive-${arch_suffix}.tar.gz"
 
-if ! "$g_path" remote exec -- "
-    set -e
-    mkdir -p ${remote_home}/kexec
-    curl -fsSL '$installer_url' | tar -xzf - -C ${remote_home}/kexec --strip-components=1
-    ls -l ${remote_home}/kexec/run ${remote_home}/kexec/bzImage ${remote_home}/kexec/initrd
-"; then
+# The remote command is one line, because the framework's IFS splits
+# a command on newlines — so a multi-line command arrives as one
+# argument per line, and the second line is run on its own.
+if ! "$g_path" remote exec -- "set -e; mkdir -p ${remote_home}/kexec; curl -fsSL '$installer_url' | tar -xzf - -C ${remote_home}/kexec --strip-components=1; ls -l ${remote_home}/kexec/run ${remote_home}/kexec/bzImage ${remote_home}/kexec/initrd"; then
     echo "error: could not stream the installer image" >&2
     exit 1
 fi
@@ -396,10 +394,7 @@ fi
 # It is unpacked on the installer, because nixos-anywhere reads the
 # flake from there, and it is the same tree that nixos-anywhere copies
 # into the installed system.
-"$g_path" remote exec -- "
-    rm -rf $remote_flake && mkdir -p $remote_flake
-    tar -C $remote_flake -xzf ${remote_home}/$(basename "$tarball").gz
-" >/dev/null 2>&1
+"$g_path" remote exec -- "rm -rf $remote_flake && mkdir -p $remote_flake && tar -C $remote_flake -xzf ${remote_home}/$(basename "$tarball").gz" >/dev/null 2>&1
 
 # The flake is at the path it has in the tree, because the tree's
 # paths are the system's paths. So it is not at the root of the
@@ -544,15 +539,19 @@ install_cmd=(
 # 3.2 on macOS does not have.
 install_args=""
 for install_arg in "${install_cmd[@]}"; do
-    install_args+=" '${install_arg}'" 
+    install_args+=" '${install_arg}'"
 done
 
-"$g_path" remote exec -- "
-    set -e
-    rm -f ${install_log} ${install_rc_file}
-    chmod +x ${remote_home}/hydrabox-install.sh
-    setsid ${remote_home}/hydrabox-install.sh ${install_log} ${install_rc_file} "${install_args}" >/dev/null 2>&1 < /dev/null &
-" >/dev/null 2>&1
+# The remote command is one line.
+#
+# The framework splits a command on newlines — its IFS is newline and
+# tab — so a multi-line command arrives as one argument per line. The
+# install's arguments would then arrive as separate words, each
+# losing its quoting, and the "#" in the flake's URI would start a
+# comment.
+#
+# So it is one line, and the arguments are quoted inside it.
+"$g_path" remote exec -- "set -e; rm -f ${install_log} ${install_rc_file}; chmod +x ${remote_home}/hydrabox-install.sh; setsid ${remote_home}/hydrabox-install.sh ${install_log} ${install_rc_file} ${install_args} >/dev/null 2>&1 < /dev/null &" >/dev/null 2>&1
 
 # And then wait for it.
 #
