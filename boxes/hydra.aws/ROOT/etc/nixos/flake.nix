@@ -83,14 +83,6 @@
       nixosConfigurations.hydra-cloudflared = nixpkgs.lib.nixosSystem {
         system = "x86_64-linux";
         modules = [ ./configuration.cloudflared.nix ];
-        # The flake's own source, so a layer can find the tree's files.
-        #
-        # The cloudflared layer reads the credentials from the tree —
-        # the file the cook rendered beside it. It needs to know where
-        # the tree is, and "this flake's own directory" is the answer
-        # that works on whichever machine is evaluating: the tree on
-        # this machine, or the tree on the box.
-        specialArgs = { inherit self; };
       };
 
       # The hosts, as packages, for the boxes that want to build them.

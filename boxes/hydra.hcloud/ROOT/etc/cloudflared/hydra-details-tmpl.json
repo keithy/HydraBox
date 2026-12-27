@@ -1,0 +1,40 @@
+%# cloudflared-hydra-details-tmpl.json — the tunnel's details.
+%#
+%# The tunnel's account, its id, its name, and the hostname it
+%# answers on. Every value comes from the environment: the account and
+%# the hostname are this machine's, and they live in the local mise
+%# configuration; the tunnel's id and its name were made by the
+%# cloudflare tool, which filed them there.
+%#
+%# This file holds no secret, and that is the whole of its reason for
+%# being separate from the credentials. The credentials hold the
+%# tunnel's secret, and a secret that Nix reads is a secret in the
+%# nix store — where anyone with the store can read it, and the store
+%# is what the snapshot keeps.
+%#
+%# So the details are here, and the secret is not. The layer reads
+%# this file, and it reads it by a plain relative path — so Nix
+%# copies it into the store, which is harmless, because there is
+%# nothing secret in it.
+%#
+%# The credentials are cooked beside this one, into hydra.json, and
+%# they are the file the service itself reads. This one is for the
+%# layer: to know the tunnel's hostname, its id and its name.
+%#
+%# And the secret's LENGTH, which is a number and not the secret.
+%# The layer needs to know whether the tunnel was configured at all,
+%# and it cannot ask the credentials — reading them would put the
+%# secret in the nix store. So the length is computed here, where
+%# the secret is in the environment and the number is not.
+%#
+%# The cook step is the estate's own — it renders every "*-tmpl.*"
+%# file in place, with bash-tpl — and the box's cook orthogonal
+%# declares it.
+
+{
+  "AccountTag": "<% ${CLOUDFLARE__ACCOUNT_ID:-} %>",
+  "TunnelID": "<% ${HYDRA__CLOUDFLARE__TUNNEL_ID:-} %>",
+  "TunnelName": "<% ${HYDRA__CLOUDFLARE__TUNNEL_NAME:-hydra} %>",
+  "Hostname": "<% ${HYDRA__CLOUDFLARE__TUNNEL_HOSTNAME:-} %>",
+  "SecretLength": "<% ${#HYDRA__CLOUDFLARE__TUNNEL_TOKEN} %>"
+}

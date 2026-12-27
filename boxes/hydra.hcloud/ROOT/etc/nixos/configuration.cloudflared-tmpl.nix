@@ -24,9 +24,8 @@
 # and the store is what the snapshot keeps.
 #
 # So the credentials are not here. They are rendered by the cook step
-# from the environment, into the box's tree, and this configuration
-# reads that file — at /etc/cloudflared/hydra.json on the box — for
-# the tunnel's details, and points the service at it.
+# from the environment, into the box's tree, at /etc/cloudflared on
+# the box, and this configuration points the service at that file.
 #
 # The cook step is the estate's own: it renders every "*-tmpl.*" file
 # in place, with bash-tpl, from the environment. The template is in
@@ -34,72 +33,64 @@
 # the estate's secrets file. The conversion cooks the tree before it
 # copies it, so the rendered file is what reaches the box.
 #
-# So there is one file that holds the tunnel's details, and both the
-# service and this configuration are told by it. The service reads it
-# as its credentials; this reads it for the hostname, the tunnel's id
-# and the tunnel's name — and for the length of the secret, which is
-# a number and not a secret.
+# But the layer needs to know the tunnel's hostname, its id and its
+# name — and it cannot read the credentials to find out, because
+# reading them would put the secret in the nix store.
+#
+# So there are two files. The credentials, with the secret, which the
+# service reads and Nix does not. And the details — the account, the
+# id, the name, the hostname, and the secret's LENGTH — which this
+# reads, and which Nix may copy into the store because there is
+# nothing secret in it.
+#
+# The length is a number, and not a secret, and it is the whole of
+# what the layer needs to know about the secret: Cloudflare's is
+# forty-four characters, and anything else is refused.
 
-{ config, pkgs, lib, self, ... }:
+{ config, pkgs, lib, ... }:
 
 let
-  # The tunnel's credentials, read from the file the cook rendered.
+  # The tunnel's details, read from the file the cook rendered.
   #
-  # The file is the JSON the service itself reads, at
-  # /etc/cloudflared/hydra.json on the box. So the layer and the
-  # service are told the same thing by the same file, and there is
-  # one place the tunnel's details live.
+  # The account, the tunnel's id, the tunnel's name and the hostname
+  # it answers on. They are read from a file beside the credentials
+  # — hydra-details.json, at /etc/cloudflared on the box.
   #
-  # It is read at evaluation time rather than cooked into this file,
-  # because the credentials hold the secret, and a secret in a flake
-  # is a secret in the nix store — where anyone with the store can
-  # read it, and the store is what the snapshot keeps.
+  # It is a separate file from the credentials because the credentials
+  # hold the secret, and a secret that Nix reads is a secret in the
+  # nix store — where anyone with the store can read it, and the
+  # store is what the snapshot keeps. This file holds no secret, so
+  # Nix may copy it into the store, which is harmless.
   #
-  # So the secret is read here, but only its LENGTH — which is a
-  # number, and not a secret. And the length is the whole of it:
-  # Cloudflare's secret is forty-four characters, base64 of thirty-two
-  # random bytes, and anything else is refused. So a length of
-  # forty-four says the secret was set and is the right size.
+  # So the secret is in exactly one file, and that file is not read
+  # by Nix at all. The layer reads the details; the service reads the
+  # credentials.
   #
-  # The rest of it — the account, the tunnel's id and the hostname —
-  # is not secret, and it is read from the same file.
-  #
-  # Nix reads it as a path, and the path is relative to this file,
-  # so it works wherever the flake is: in the tree on this machine, and
-  # in the tree on the box.
-  #
-  # And it is read as a STRING, not as a path literal — which matters.
-  # A path literal is copied into the nix store, and the store is what
-  # the snapshot keeps, so the secret would be in it. A string is read
-  # where it lies, and nothing is copied. So the file is read in place
-  # and the secret does not enter the store.
-  #
-  # The path is self's own source, so it is the tree's path on
-  # whichever machine is evaluating — the tree on this machine, or the
-  # tree on the box.
-  credentialsPath = self.outPath + "/../cloudflared/hydra.json";
-  credentials = builtins.fromJSON (builtins.readFile credentialsPath);
+  # The path is relative to this file, so it works wherever the tree
+  # is: here on the machine that cooks it, or on the box.
+  details = builtins.fromJSON (builtins.readFile ../cloudflared/hydra-details.json);
 
-  # Only the three values that are not secret, taken out of the
-  # parsed file and bound on their own.
-  #
-  # The parsed file holds the secret, and it is dropped here — what
-  # is left is the hostname, the tunnel's id and the tunnel's name,
-  # and a number that is the length of the secret. Nothing that
-  # carries the secret's value is bound, so nothing that carries it
-  # can reach the store.
-  hostname = credentials.Hostname;
-  tunnelId = credentials.TunnelID;
-  tunnelName = credentials.TunnelName;
+  hostname = details.Hostname;
+  tunnelId = details.TunnelID;
+  tunnelName = details.TunnelName;
 
-  # The secret's length, and nothing else of it.
+  # Whether the tunnel's secret was given.
   #
-  # The length is a number, and not a secret. And the length is the
-  # whole of it: Cloudflare's secret is forty-four characters, base64
-  # of thirty-two random bytes, and anything else is refused. So a
-  # length of forty-four says the secret was set and is the right
-  # size.
-  secretLength = toString (builtins.stringLength credentials.TunnelSecret);
+  # The secret is NOT read here. It is a secret, and the file it is
+  # in is not read by Nix, so what is known is its LENGTH — which is
+  # a number, and not a secret.
+  #
+  # And the length is the whole of it: Cloudflare's secret is
+  # forty-four characters, base64 of thirty-two random bytes, and
+  # anything else is refused. So a length of forty-four says the
+  # secret was set and is the right size.
+  #
+  # The length comes from the details file, which carries it.
+  #
+  # The details file holds the secret's length, and not the secret.
+  # That is why it is a separate file and not just the credentials:
+  # this one can be read by Nix, and the credentials cannot.
+  secretLength = toString details.SecretLength;
 
   # The tunnel is configured, or it is not.
   #

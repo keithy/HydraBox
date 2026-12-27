@@ -72,6 +72,5 @@
   "AccountTag": "<% ${CLOUDFLARE__ACCOUNT_ID:-} %>",
   "TunnelID": "<% ${HYDRA__CLOUDFLARE__TUNNEL_ID:-} %>",
   "TunnelName": "<% ${HYDRA__CLOUDFLARE__TUNNEL_NAME:-hydra} %>",
-  "Hostname": "<% ${HYDRA__CLOUDFLARE__TUNNEL_HOSTNAME:-} %>",
   "TunnelSecret": "<% ${HYDRA__CLOUDFLARE__TUNNEL_TOKEN:-} %>"
 }
