@@ -556,6 +556,10 @@ install_cmd=(
 # with eval, on the box, by the shell that will run it.
 install_args="$(printf "'%s' " "${install_cmd[@]}")"
 
+# The install is started, and the status file is cleared first — for
+# the wait below to mean anything. A status file left over from a
+# previous run would say the install had finished when it had not.
+"$g_path" remote exec -- "set -e; rm -f ${install_log} ${install_rc_file}; chmod +x ${remote_home}/hydrabox-install.sh; HYDRABOX_INSTALL_CMD='${install_args}' setsid ${remote_home}/hydrabox-install.sh ${install_log} ${install_rc_file} >/dev/null 2>&1 < /dev/null &" >/dev/null 2>&1
 
 # And then wait for it.
 #
