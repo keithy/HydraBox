@@ -93,9 +93,15 @@ cloudflare-tool/commands/reverse-proxy
 
 # The cooked tree.
 #
-# The tunnel's credentials and its layer are templates, and the cook
-# step renders them from the environment. The rendered files are build
-# artefacts — and the credentials hold a secret, so they must never be
-# committed.
+# The tunnel's credentials and the Hydra layer's parameters are
+# templates, and the cook step renders them — the credentials from the
+# environment, the parameters from the box's model. The rendered files
+# are build artefacts.
+#
+# The credentials hold a secret, so they must never be committed. The
+# parameters hold this machine's own facts, which are in the model,
+# where they are tracked.
 boxes/hydra.hcloud/ROOT/etc/cloudflared/hydra.json
 boxes/hydra.aws/ROOT/etc/cloudflared/hydra.json
+boxes/hydra.hcloud/ROOT/etc/nixos/hydra-params.nix
+boxes/hydra.aws/ROOT/etc/nixos/hydra-params.nix

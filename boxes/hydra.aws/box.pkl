@@ -126,4 +126,13 @@ meta = new Dynamic {
     // The demo is published — that is the whole of it — so it takes
     // the cloudflared one.
     nixosOutput = "hydra-cloudflared"
+
+    // The address the interface answers on, and the address its
+    // notification emails come from.
+    //
+    // They are this box's own facts, so they are here, in the model,
+    // and the configuration reads them from the model's resolved
+    // form. See hydra-params-tmpl.nix.
+    hydraURL = "https://hydra.angelic.cloud"
+    hydraNotificationSender = "hydra@angelic.cloud"
 }

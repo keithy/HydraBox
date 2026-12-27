@@ -14,7 +14,7 @@
     },
     "instance": {
       "shape": "ccx23",
-      "spec": "4 dedicated vCPU.16GB.SSD",
+      "spec": "4 vCPU.16GB.SSD (dedicated)",
       "docs": "https://www.hetzner.com/cloud#pricing",
       "image": "ubuntu-24.04",
       "userData": ""
@@ -43,6 +43,8 @@
     "provider": "hetzner",
     "nixosChannel": "26.11",
     "nixosConfig": "ROOT/etc/nixos",
-    "nixosOutput": "hydra-cloudflared"
+    "nixosOutput": "hydra-cloudflared",
+    "hydraURL": "https://hydra.angelic.cloud",
+    "hydraNotificationSender": "hydra@angelic.cloud"
   }
 }

@@ -116,4 +116,7 @@ meta = new Dynamic {
     // The demo is published — that is the whole of it — so it takes
     // the cloudflared one.
     nixosOutput = "hydra-cloudflared"
+
+    hydraURL = "https://hydra.angelic.cloud"
+    hydraNotificationSender = "hydra@angelic.cloud"
 }

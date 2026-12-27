@@ -51,6 +51,8 @@
     "provider": "aws",
     "nixosChannel": "26.11",
     "nixosConfig": "ROOT/etc/nixos",
-    "nixosOutput": "hydra-cloudflared"
+    "nixosOutput": "hydra-cloudflared",
+    "hydraURL": "https://hydra.angelic.cloud",
+    "hydraNotificationSender": "hydra@angelic.cloud"
   }
 }

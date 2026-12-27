@@ -61,10 +61,14 @@
     "nf_conntrack"
   ];
 
-  boot.extraModprobeConfig = ""
+  # An indented string, not a doubled-quoted one: Nix does not
+  # continue a "..." string over the following lines, so the lines
+  # after it were read as expressions — and "options" is not a
+  # variable.
+  boot.extraModprobeConfig = ''
     options br_netfilter
     options nf_conntrack
-  "";
+  '';
 
   # The node's own directories. They are on the root filesystem,
   # because the disk declaration does not give them volumes of their
