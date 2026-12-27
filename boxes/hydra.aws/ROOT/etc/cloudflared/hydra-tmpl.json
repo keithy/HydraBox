@@ -71,8 +71,6 @@
 {
   "AccountTag": "<% ${CLOUDFLARE__ACCOUNT_ID:-} %>",
   "TunnelID": "<% ${HYDRA__CLOUDFLARE__TUNNEL_ID:-} %>",
-  "TunnelName": "hydra",
-  "Hostname": "hydra.angelic.cloud",
-  "TunnelSecret": "<% ${HYDRA__CLOUDFLARE__TUNNEL_TOKEN:-} %>",
-  "SecretLength": "44"
+  "TunnelName": "<% ${HYDRA__CLOUDFLARE__TUNNEL_NAME:-hydra} %>",
+  "TunnelSecret": "<% ${HYDRA__CLOUDFLARE__TUNNEL_TOKEN:-} %>"
 }

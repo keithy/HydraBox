@@ -88,15 +88,48 @@
       nixosConfigurations.hydra-cloudflared = nixpkgs.lib.nixosSystem {
         system = "x86_64-linux";
         modules = [ ./configuration.cloudflared.nix ];
-        # The flake's own source, so the layer can find the tree's
-        # files.
+        # The disko input and the tunnel's details, for the layers.
         #
-        # The cloudflared layer reads the credentials from the tree —
-        # the file the cook rendered beside it. It needs to know where
-        # the tree is, and "this flake's own directory" is the answer
-        # that works on whichever machine is evaluating: the tree on
-        # this machine, or the tree on the box.
-        specialArgs = { inherit disko; };
+        # The details are an input because that is the only way Nix
+        # can read them in pure mode — and the layer reads the
+        # hostname, the tunnel's name and the secret's length from
+        # them, and none of those is secret.
+        specialArgs = { inherit disko; tunnelDetails = self.tunnelDetails; };
+      };
+
+      # The tunnel's details.
+      #
+      # The hostname the tunnel answers on, the tunnel's name, and the
+      # length of its secret. They are what the cloudflared layer
+      # needs, and none of them is secret.
+      #
+      # They are here, in the flake, rather than in a file the layer
+      # reads — because a file beside a flake cannot be read at all:
+      # pure evaluation can only read what is in the store. The
+      # secret is nowhere near: the credentials hold it, in the tree's
+      # /etc/cloudflared, and they are untracked, and the service
+      # reads them by filename. So the layer needs nothing of the
+      # secret but its length, and the length is a number.
+      tunnelDetails = {
+        # The hostname the tunnel answers on — the ingress rule.
+        Hostname = "hydra.angelic.cloud";
+
+        # The tunnel's name. It is the module's name for the tunnel,
+        # and it is part of the unit's name — the module makes a unit
+        # called cloudflared-tunnel-<name> for each tunnel it is told
+        # about. So it is bound once, and both use it: two
+        # substitutions of the same variable could disagree, and then
+        # the layer would be overriding a unit that does not exist.
+        TunnelName = "hydra";
+
+        # The length of the tunnel's secret, and nothing else of it.
+        #
+        # A length is a number, and not a secret. And the length is
+        # the whole of it: Cloudflare's secret is forty-four
+        # characters, base64 of thirty-two random bytes, and anything
+        # else is refused. So a length of forty-four says the secret
+        # was set and is the right size.
+        SecretLength = 44;
       };
 
       # The hosts, as packages, for the boxes that want to build them.

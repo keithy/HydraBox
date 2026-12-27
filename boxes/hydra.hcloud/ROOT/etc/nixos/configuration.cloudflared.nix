@@ -40,7 +40,7 @@
 # whichever machine is evaluating: the tree on this machine, or the
 # tree on the box.
 
-{ config, pkgs, lib, ... }:
+{ config, pkgs, lib, tunnelDetails, ... }:
 
 let
   # The tunnel's details, read from the tree.
@@ -59,7 +59,7 @@ let
   # what is in the store, so the credentials — which must not be in
   # the store — cannot be read at all. The template can, because it is
   # tracked, and its secret is a placeholder.
-  details = builtins.fromJSON (builtins.readFile ../cloudflared/hydra-tmpl.json);
+  details = tunnelDetails;
 
   hostname = details.Hostname;
   tunnelName = details.TunnelName;

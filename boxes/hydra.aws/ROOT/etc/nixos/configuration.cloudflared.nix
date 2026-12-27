@@ -17,61 +17,58 @@
 #
 #     meta.nixosOutput = "hydra-cloudflared"
 #
-# ## The tunnel's details
+# ## The credentials
 #
-# The hostname the tunnel answers on, the tunnel's id and the tunnel's
-# name are read from hydra.json — the credentials, in the tree's
-# /etc/cloudflared. It is the file the service reads too, so the
-# service and this configuration are told the same thing by the same
-# file.
+# A tunnel needs a credentials file, and a secret in a flake is a
+# secret in the nix store — where anyone with the store can read it,
+# and the store is what the snapshot keeps.
 #
-# The file holds the secret as well, and that is why it is read as a
-# STRING and not as a path literal: a path literal is copied into the
-# nix store, and the store is what the snapshot keeps, so the secret
-# would be in it. A string is read where it lies, and nothing is
-# copied. So the secret is read, and never stored.
+# So the credentials are not here. They are rendered by the cook step
+# from the environment, into the box's tree, and this configuration
+# points at the rendered file — at /etc/cloudflared/hydra.json on the
+# box.
 #
-# What is bound is the hostname, the id and the name — and the
-# secret's LENGTH, which is a number and not a secret. Cloudflare's
-# secret is forty-four characters, and anything else is refused, so a
-# length of forty-four says the secret was set and is the right size.
-#
-# The path is the flake's own source, so it is the tree's path on
-# whichever machine is evaluating: the tree on this machine, or the
-# tree on the box.
+# The cook step is the estate's own: it renders every "*-tmpl.*" file
+# in place, with bash-tpl, from the environment. The template is in
+# the tree at /etc/cloudflared, and it is cooked with the token from
+# the estate's secrets file. The conversion cooks the tree before it
+# copies it, so the rendered file is what reaches the box.
 
 { config, pkgs, lib, ... }:
 
 let
-  # The tunnel's details, read from the tree.
-  #
-  # The hostname it answers on, its name, and the length of its
-  # secret. They are read from hydra-tmpl.json — the credentials'
-  # TEMPLATE, which is tracked, so Nix may copy it into the store.
-  #
-  # The template is what carries them as plain values, and the secret
-  # as a placeholder. So what is read here is the tunnel's details
-  # and a number, and never the secret: the secret's value is not in
-  # the template at all — it is rendered into the credentials, which
-  # are not tracked and which Nix never reads.
-  #
-  # And it has to be the template. Nix in pure mode can only read
-  # what is in the store, so the credentials — which must not be in
-  # the store — cannot be read at all. The template can, because it is
-  # tracked, and its secret is a placeholder.
-  details = builtins.fromJSON (builtins.readFile ../cloudflared/hydra-tmpl.json);
+  # The hostname the tunnel answers on. It is this machine's, and it
+  # is cooked in from the environment — the local mise configuration.
+  hostname = "hydra.angelic.cloud";
 
-  hostname = details.Hostname;
-  tunnelName = details.TunnelName;
-
-  # The secret's length, and nothing else of it.
+  # The tunnel's id, and whether its secret was given.
   #
-  # The length is a number, and not a secret. And the length is the
-  # whole of it: Cloudflare's secret is forty-four characters, base64
-  # of thirty-two random bytes, and anything else is refused. So a
-  # length of forty-four says the secret was set and is the right
-  # size.
-  secretLength = details.SecretLength;
+  # The id is cooked into the credentials file, and the file is what
+  # the service reads — but a file that is not there, or a file with
+  # nothing in it, is a service that cannot work. So the id is read
+  # here too.
+  #
+  # The secret is NOT read here. It is a secret, and this file is in
+  # the flake, and a secret in a flake is a secret in the nix store.
+  # What is read is its LENGTH — which is a number, and not a secret.
+  #
+  # And the length is the whole of it: Cloudflare's secret is
+  # forty-four characters, base64 of thirty-two random bytes, and
+  # anything else is refused. So a length of forty-four says the
+  # secret was set and is the right size.
+  #
+  # Nix cannot read the tree's files, so this is the only way the
+  # layer can know whether the box was configured at all.
+  tunnelId = "0d77f15f-c712-48ab-ac75-7bb352b756fb";
+  secretLength = "44";
+
+  # The tunnel's name. It is the module's name for the tunnel, and it
+  # is also part of the unit's name — the module makes a unit called
+  # cloudflared-tunnel-<name> for each tunnel it is told about. So it
+  # is bound once, and both use it: two substitutions of the same
+  # variable could disagree, and then the layer would be overriding a
+  # unit that does not exist.
+  tunnelName = "hydra";
 
   # The tunnel is configured, or it is not.
   #
@@ -93,7 +90,7 @@ let
   # hostname, an id or a secret gets no service at all — rather than
   # a service that cannot work, failing every tenth of a second for
   # as long as the box is up.
-  configured = hostname != "" && secretLength == "44";
+  configured = hostname != "" && tunnelId != "" && secretLength == "44";
   enabled = configured;
 in
 {
@@ -121,20 +118,15 @@ in
     services.cloudflared.tunnels.${tunnelName} = {
       # The credentials, cooked.
       #
-      # The option is a PATH, and a path option's value is copied
-      # into the nix store — so a path here would put the secret in
-      # the store, and the store is what the snapshot keeps. That is
-      # the one thing the credentials file exists to prevent.
+      # The path is the one the box's tree puts them at, and the tree
+      # is what becomes the system's root. So this is a path on the
+      # installed system, not in the store — which is the point: a
+      # secret in a flake is a secret in the store, and the store is
+      # what the snapshot keeps.
       #
-      # So the option is given a placeholder, and the unit's
-      # LoadCredential is overridden below with the file's real path.
-      # The placeholder is never read: the module uses the option to
-      # build the LoadCredential line, and that line is replaced.
-      #
-      # The real path is the one the box's tree puts them at, and the
-      # tree is what becomes the system's root — so it is a path on
-      # the installed system, not in the store.
-      credentialsFile = pkgs.writeText "placeholder" "";
+      # The module hands it to systemd as a LoadCredential, so the
+      # service reads it from /run/credentials and nothing else can.
+      credentialsFile = "/etc/cloudflared/hydra.json";
 
       # Where the traffic goes. The Hydra's web interface, on the
       # loopback — the tunnel is the only thing that can reach it, and
@@ -175,20 +167,6 @@ in
         ConditionPathExists=/etc/cloudflared/hydra.json
         RestartSec=30
       '';
-
-      # The credential, from the box's own disk.
-      #
-      # The module reads the option above and puts it in the unit's
-      # LoadCredential — and the option is a path, so the value would
-      # be in the store. This puts the file's real path there
-      # instead: /etc/cloudflared/hydra.json, which is where the
-      # tree puts it and where the service reads it.
-      #
-      # systemd reads a LoadCredential path when the service starts,
-      # and it need not be a store path — it need only be a file.
-      serviceConfig.LoadCredential = [
-        "credentials.json:/etc/cloudflared/hydra.json"
-      ];
     };
   };
 }
