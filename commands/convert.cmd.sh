@@ -472,26 +472,78 @@ install_rc_file="${remote_home}/hydrabox-install.rc"
 # one — and so the key it uses is one the box already accepts. The
 # key is copied here because nixos-anywhere's -i names a file on the
 # machine it runs on, and it runs on the box.
-cp "$key" "${ssh_user}@${address}:${remote_home}/hydrabox-key" 2>/dev/null || true
+# The key is copied with scp, because nixos-anywhere's -i names a
+# file on the machine it runs on, and it runs on the box.
+scp -q -i "$key" \
+    -o StrictHostKeyChecking=no \
+    -o UserKnownHostsFile=/dev/null \
+    "$key" "${ssh_user}@${address}:${remote_home}/hydrabox-key" 2>/dev/null || true
 "$g_path" remote exec -- "chmod 600 ${remote_home}/hydrabox-key" 2>/dev/null || true
+
+# The wrapper is written here, and copied, rather than being written
+# by a heredoc inside a remote command.
+#
+# A heredoc inside a double-quoted remote command collapses: the
+# local shell eats the backslashes, and the box's shell then sees a
+# line continuation and puts the whole command on one line.
+#
+# So the script is built here, with the values already in it, and
+# copied over.
+install_script="$(mktemp -t hydrabox-install.XXXXXX)"
+# The exit status is the script's own, and the script runs on the
+# box — so "$?" must be expanded by the box's shell, not here. The
+# heredoc is quoted so that nothing is expanded here, and the values
+# that must be are put in afterwards by the box's own shell, which
+# reads them from the arguments.
+cat > "$install_script" <<'INSTALLER'
+#!/bin/sh
+# The values come in as arguments, so the script carries no
+# substitutions of its own.
+install_log="$1"
+install_rc_file="$2"
+shift 2
+"$@" > "$install_log" 2>&1
+echo $? > "$install_rc_file"
+INSTALLER
+chmod +x "$install_script"
+
+scp -q -i "$key" \
+    -o StrictHostKeyChecking=no \
+    -o UserKnownHostsFile=/dev/null \
+    "$install_script" "${ssh_user}@${address}:${remote_home}/hydrabox-install.sh" || {
+        echo "error: could not copy the install script to the box" >&2
+        exit 1
+    }
+rm -f "$install_script"
+
+# The command the script runs, as arguments — the nix invocation
+# with every option, and the two paths.
+install_cmd=(
+    ${remote_sudo} nix run github:nix-community/nixos-anywhere --
+    --flake "${remote_flake}/${flake_path}#${output}"
+    --target-host "${ssh_user}@127.0.0.1"
+    --phases disko,install
+    ${extra_files}
+    --generate-hardware-config nixos-generate-config ./hardware-configuration.nix
+    -i "${remote_home}/hydrabox-key"
+)
+
+# Each argument is quoted on its own, because they are passed through
+# a shell on the box and the flake's URI carries a "#" — which, bare,
+# would start a comment and lose the rest of the line.
+#
+# The quoting is done by hand rather than with printf %q, which bash
+# 3.2 on macOS does not have.
+install_args=""
+for install_arg in "${install_cmd[@]}"; do
+    install_args+=" $(printf "'%s'" "$install_arg")" 
+done
 
 "$g_path" remote exec -- "
     set -e
     rm -f ${install_log} ${install_rc_file}
-    cat > ${remote_home}/hydrabox-install.sh <<INSTALLER
-#!/bin/sh
-${remote_sudo} nix run github:nix-community/nixos-anywhere -- \\
-    --flake ${remote_flake}/${flake_path}#${output} \\
-    --target-host ${ssh_user}@127.0.0.1 \\
-    --phases disko,install \\
-    ${extra_files} \\
-    --generate-hardware-config nixos-generate-config ./hardware-configuration.nix \\
-    -i ${remote_home}/hydrabox-key \\
-    > ${install_log} 2>&1
-echo \$? > ${install_rc_file}
-INSTALLER
     chmod +x ${remote_home}/hydrabox-install.sh
-    setsid ${remote_home}/hydrabox-install.sh >/dev/null 2>&1 < /dev/null &
+    setsid ${remote_home}/hydrabox-install.sh ${install_log} ${install_rc_file}${install_args} >/dev/null 2>&1 < /dev/null &
 " >/dev/null 2>&1
 
 # And then wait for it.
