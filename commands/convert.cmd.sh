@@ -243,7 +243,12 @@ installer_url="https://github.com/nix-community/nixos-images/releases/latest/dow
 # The remote command is one line, because the framework's IFS splits
 # a command on newlines — so a multi-line command arrives as one
 # argument per line, and the second line is run on its own.
-if ! "$g_path" remote exec -- "set -e; mkdir -p ${remote_home}/kexec; curl -fsSL '$installer_url' | tar -xzf - -C ${remote_home}/kexec --strip-components=1; ls -l ${remote_home}/kexec/run ${remote_home}/kexec/bzImage ${remote_home}/kexec/initrd"; then
+if ! "$g_path" remote exec -- "
+    set -e
+    mkdir -p ${remote_home}/kexec
+    curl -fsSL '$installer_url' | tar -xzf - -C ${remote_home}/kexec --strip-components=1
+    ls -l ${remote_home}/kexec/run ${remote_home}/kexec/bzImage ${remote_home}/kexec/initrd
+"; then
     echo "error: could not stream the installer image" >&2
     exit 1
 fi
@@ -394,7 +399,10 @@ fi
 # It is unpacked on the installer, because nixos-anywhere reads the
 # flake from there, and it is the same tree that nixos-anywhere copies
 # into the installed system.
-"$g_path" remote exec -- "rm -rf $remote_flake && mkdir -p $remote_flake && tar -C $remote_flake -xzf ${remote_home}/$(basename "$tarball").gz" >/dev/null 2>&1
+"$g_path" remote exec -- "
+    rm -rf $remote_flake && mkdir -p $remote_flake
+    tar -C $remote_flake -xzf ${remote_home}/$(basename "$tarball").gz
+" >/dev/null 2>&1
 
 # The flake is at the path it has in the tree, because the tree's
 # paths are the system's paths. So it is not at the root of the
@@ -434,159 +442,41 @@ extra_files="--extra-files ${remote_flake}"
 # The install.
 #
 # The install is long — it fetches the whole closure and builds the
-# system — and it is detached, because the ssh that starts it will not
-# last: an install is quiet for minutes at a stretch, and ssh's
-# keepalive gives up. When it does, the install dies with it, the log
-# stops mid-fetch with no error anywhere, and the box is left
-# half-way.
+# system — and it runs over the ssh, in the foreground.
 #
-# But nixos-anywhere cannot simply be detached: it keeps the key it
-# uses to reach the box in a temporary directory and removes it on
-# exit, and the trap fires when the shell exits — which is what
-# detaching causes:
+# The remote command is several lines, and that is how the framework
+# wants it: its IFS is newline and tab, so a command given as several
+# lines arrives as one argument per line, and each line is run as a
+# command of its own. The lines here are joined with backslashes, so
+# the box's shell sees one command.
 #
-#   Warning: Identity file /tmp/tmp.XXXX/nixos-anywhere not accessible
-#   Received disconnect from 127.0.0.1 port 22:2: Too many authentication failures
-#
-# So it is detached with setsid, which puts it in a new session with
-# no controlling terminal: the ssh dies, and nixos-anywhere's shell
-# does not, so the trap does not fire and the key stays.
-#
-# And it is given the box's own key with -i, so it does not generate
-# one at all — the key it uses is then the key the box already
-# accepts.
-#
-# The exit status is written by the wrapper, because that is the only
-# thing that survives to write it.
+# The output goes to a file rather than piped to tail: a pipe loses
+# the exit status, and a failed install that looks like a successful
+# one is the worst outcome.
 install_log="${remote_home}/hydrabox-install.log"
-install_rc_file="${remote_home}/hydrabox-install.rc"
 
-# The key, on the box.
+# The ROOT tree is copied into the installed system by nixos-anywhere's
+# --extra-files, which tars its contents into the mounted target
+# filesystem. So the files land at the root of the system — and they
+# land after disko has written the disk, so they survive it.
 #
-# nixos-anywhere is given the box's own key, so it does not generate
-# one — and so the key it uses is one the box already accepts. The
-# key is copied here because nixos-anywhere's -i names a file on the
-# machine it runs on, and it runs on the box.
-# The key is copied with scp, because nixos-anywhere's -i names a
-# file on the machine it runs on, and it runs on the box.
-scp -q -i "$key" \
-    -o StrictHostKeyChecking=no \
-    -o UserKnownHostsFile=/dev/null \
-    "$key" "${ssh_user}@${address}:${remote_home}/hydrabox-key" 2>/dev/null || true
-"$g_path" remote exec -- "chmod 600 ${remote_home}/hydrabox-key" 2>/dev/null || true
+# It is the installer's own filesystem that the tree is in, so the
+# path is the one on the box.
+# The whole tree becomes the system's root. The credentials and the
+# configuration land where they belong: /etc/cloudflared and
+# /etc/nixos.
+extra_files="--extra-files ${remote_flake}"
 
-# The wrapper is written here, and copied, rather than being written
-# by a heredoc inside a remote command.
-#
-# A heredoc inside a double-quoted remote command collapses: the
-# local shell eats the backslashes, and the box's shell then sees a
-# line continuation and puts the whole command on one line.
-#
-# So the script is built here, with the values already in it, and
-# copied over.
-install_script="$(mktemp -t hydrabox-install.XXXXXX)"
-# The exit status is the script's own, and the script runs on the
-# box — so "$?" must be expanded by the box's shell, not here. The
-# heredoc is quoted so that nothing is expanded here, and the values
-# that must be are put in afterwards by the box's own shell, which
-# reads them from the arguments.
-cat > "$install_script" <<'INSTALLER'
-#!/bin/sh
-# The values come in as arguments, so the script carries no
-# substitutions of its own.
-install_log="$1"
-install_rc_file="$2"
-shift 2
-
-# The command comes in the environment, as one quoted string. It is
-# split here, on the box, by the shell that will run it — the flake's
-# URI carries a "#", and bare that would start a comment, which is
-# why it is quoted.
-eval "set -- $HYDRABOX_INSTALL_CMD"
-
-"$@" > "$install_log" 2>&1
-echo $? > "$install_rc_file"
-INSTALLER
-chmod +x "$install_script"
-
-scp -q -i "$key" \
-    -o StrictHostKeyChecking=no \
-    -o UserKnownHostsFile=/dev/null \
-    "$install_script" "${ssh_user}@${address}:${remote_home}/hydrabox-install.sh" || {
-        echo "error: could not copy the install script to the box" >&2
-        exit 1
-    }
-rm -f "$install_script"
-
-# The command the script runs, as arguments — the nix invocation
-# with every option, and the two paths.
-install_cmd=(
-    ${remote_sudo} nix run -- github:nix-community/nixos-anywhere
-    --flake "${remote_flake}/${flake_path}#${output}"
-    --target-host "${ssh_user}@127.0.0.1"
-    --phases disko,install
-    ${extra_files}
-    --generate-hardware-config nixos-generate-config ./hardware-configuration.nix
-    -i "${remote_home}/hydrabox-key"
-)
-
-# Each argument is quoted on its own, because they are passed through
-# a shell on the box and the flake's URI carries a "#" — which, bare,
-# would start a comment and lose the rest of the line.
-#
-# The quoting is done by hand rather than with printf %q, which bash
-# 3.2 on macOS does not have.
-# The remote command is one line.
-#
-# The framework splits a command on newlines — its IFS is newline and
-# tab — so a multi-line command arrives as one argument per line. The
-# install's arguments would then arrive as separate words, each
-# losing its quoting, and the "#" in the flake's URI would start a
-# comment.
-#
-# So it is one line, and the arguments are quoted inside it.
-#
-# The quoting is the shell's, and it is done with single quotes
-# because the arguments carry a "#" — a "#" inside double quotes is
-# still a "#", but a "#" that is bare starts a comment, and that is
-# what happened.
-#
-# The whole argument list is passed in the environment instead, which
-# is one value and needs no quoting at all: it is read by the script
-# with eval, on the box, by the shell that will run it.
-install_args="$(printf "'%s' " "${install_cmd[@]}")"
-
-# The install is started, and the status file is cleared first — for
-# the wait below to mean anything. A status file left over from a
-# previous run would say the install had finished when it had not.
-"$g_path" remote exec -- "set -e; rm -f ${install_log} ${install_rc_file}; chmod +x ${remote_home}/hydrabox-install.sh; HYDRABOX_INSTALL_CMD='${install_args}' setsid ${remote_home}/hydrabox-install.sh ${install_log} ${install_rc_file} >/dev/null 2>&1 < /dev/null &" >/dev/null 2>&1
-
-# And then wait for it.
-#
-# The wait is by the exit status file: the install writes it when it
-# has finished, and the log says how it went. The timeout is an hour
-# — an install that fetches a closure and builds a system takes a
-# while, and the box is not in a hurry.
-install_waited=0
-install_done=false
-while [[ $install_waited -lt 3600 ]]; do
-    if "$g_path" remote exec -- "test -f ${install_rc_file}" 2>/dev/null; then
-        install_done=true
-        break
-    fi
-    sleep 15
-    install_waited=$(( install_waited + 15 ))
-done
-
-if [[ $install_done != true ]]; then
-    echo
-    echo "error: the install did not finish in an hour" >&2
-    echo "  the box is the installer: ssh in and look at ${install_log}" >&2
-    exit 1
-fi
-
-install_rc="$( "$g_path" remote exec -- "cat ${install_rc_file}" 2>/dev/null | tr -d '[:space:]' )"
-[[ -z "$install_rc" ]] && install_rc=1
+"$g_path" remote exec -- "
+    nix run github:nix-community/nixos-anywhere -- \
+        --flake ${remote_flake}/${flake_path}#${output} \
+        --target-host ${ssh_user}@127.0.0.1 \
+        --phases disko,install \
+        ${extra_files} \
+        --generate-hardware-config nixos-generate-config ./hardware-configuration.nix \
+        > ${install_log} 2>&1
+" >/dev/null 2>&1
+install_rc=$?
 
 # The tail of the log, either way — it is where the answer is.
 "$g_path" remote exec -- "tail -25 ${install_log}" 2>/dev/null | tail -25
