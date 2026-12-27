@@ -23,6 +23,7 @@
   # The estate's layers are chained the same way.
   imports = [
     ./configuration.base.nix
+    ./hydra-params.nix
   ];
 
   # The host is a build machine, so it is trusted: it runs the builds,
@@ -36,17 +37,6 @@
   services.hydra.ws.enable = true;
   services.hydra.port = 3000;
   services.hydra.listenHost = "0.0.0.0";
-
-  # The base URL of the web interface. The module has no default for
-  # it: it is what goes into the links in the notification emails,
-  # and a module cannot know what the outside world calls this box.
-  services.hydra.hydraURL = "http://hydra.hcloud:3000";
-
-  # The sender of the notification emails, for the same reason. The
-  # box does not send mail — there is no mail server on it, and the
-  # notifications are noise for a box that builds things — but the
-  # module needs an address to put in the From: field.
-  services.hydra.notificationSender = "hydra@hydra.hcloud";
 
   # The build agent. This is the thing that runs the derivations, and
   # it connects back to the queue runner.
