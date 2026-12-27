@@ -118,15 +118,20 @@ in
     services.cloudflared.tunnels.${tunnelName} = {
       # The credentials, cooked.
       #
-      # The path is the one the box's tree puts them at, and the tree
-      # is what becomes the system's root. So this is a path on the
-      # installed system, not in the store — which is the point: a
-      # secret in a flake is a secret in the store, and the store is
-      # what the snapshot keeps.
+      # The option is a PATH, and a path option's value is copied
+      # into the nix store — so a path here would put the secret in
+      # the store, and the store is what the snapshot keeps. That is
+      # the one thing the credentials file exists to prevent.
       #
-      # The module hands it to systemd as a LoadCredential, so the
-      # service reads it from /run/credentials and nothing else can.
-      credentialsFile = "/etc/cloudflared/hydra.json";
+      # So the option is given a placeholder, and the unit's
+      # LoadCredential is overridden below with the file's real path.
+      # The placeholder is never read: the module uses the option to
+      # build the LoadCredential line, and that line is replaced.
+      #
+      # The real path is the one the box's tree puts them at, and the
+      # tree is what becomes the system's root — so it is a path on
+      # the installed system, not in the store.
+      credentialsFile = pkgs.writeText "placeholder" "";
 
       # Where the traffic goes. The Hydra's web interface, on the
       # loopback — the tunnel is the only thing that can reach it, and
@@ -167,6 +172,20 @@ in
         ConditionPathExists=/etc/cloudflared/hydra.json
         RestartSec=30
       '';
+
+      # The credential, from the box's own disk.
+      #
+      # The module reads the option above and puts it in the unit's
+      # LoadCredential — and the option is a path, so the value would
+      # be in the store. This puts the file's real path there
+      # instead: /etc/cloudflared/hydra.json, which is where the
+      # tree puts it and where the service reads it.
+      #
+      # systemd reads a LoadCredential path when the service starts,
+      # and it need not be a store path — it need only be a file.
+      serviceConfig.LoadCredential = [
+        "credentials.json:/etc/cloudflared/hydra.json"
+      ];
     };
   };
 }
