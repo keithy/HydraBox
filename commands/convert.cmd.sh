@@ -425,6 +425,7 @@ echo "  the configuration is on the box at $remote_flake"
 # loses the exit status, and a failed install that looks like a
 # successful one is the worst outcome.
 install_log="${remote_home}/hydrabox-install.log"
+install_rc_file="${remote_home}/hydrabox-install.rc"
 
 # The ROOT tree is copied into the installed system by nixos-anywhere's
 # --extra-files, which tars its contents into the mounted target
@@ -441,16 +442,66 @@ extra_files="--extra-files ${remote_flake}"
 # The install writes the disk and installs the system, so it is run
 # as root. Where the box's user is root this is empty; where it is
 # not, the sudo is the user's own.
+# The install, detached.
+#
+# The install is long — it fetches the whole closure and builds the
+# system — so it must not be tied to the ssh that starts it. The ssh
+# is killed when the conversion's own step ends, and the install dies
+# with it: the log stops mid-fetch, with no error, and the box is
+# left half-way.
+#
+# So the install is started detached, with nohup, and the conversion
+# then waits for it by watching the log. The exit status is written to
+# a file beside the log, because that is the only way to say how it
+# ended.
+# The wrapper is a script on the box, because the exit status has to
+# be written by the install itself: the ssh is killed when this step
+# ends, and anything the ssh was going to do afterwards never
+# happens.
 "$g_path" remote exec -- "
-    ${remote_sudo} nix run github:nix-community/nixos-anywhere -- \
-        --flake ${remote_flake}/${flake_path}#${output} \
-        --target-host ${ssh_user}@127.0.0.1 \
-        --phases disko,install \
-        ${extra_files} \
-        --generate-hardware-config nixos-generate-config ./hardware-configuration.nix \
-        > ${install_log} 2>&1
+    set -e
+    rm -f ${install_log} ${install_rc_file}
+    cat > ${remote_home}/hydrabox-install.sh <<INSTALLER
+#!/bin/sh
+${remote_sudo} nix run github:nix-community/nixos-anywhere -- \
+    --flake ${remote_flake}/${flake_path}#${output} \
+    --target-host ${ssh_user}@127.0.0.1 \
+    --phases disko,install \
+    ${extra_files} \
+    --generate-hardware-config nixos-generate-config ./hardware-configuration.nix \
+    > ${install_log} 2>&1
+echo \$? > ${install_rc_file}
+INSTALLER
+    chmod +x ${remote_home}/hydrabox-install.sh
+    nohup ${remote_home}/hydrabox-install.sh >/dev/null 2>&1 &
 " >/dev/null 2>&1
-install_rc=$?
+
+# And then wait for it.
+#
+# The wait is by the log: the install writes to it as it goes, and
+# the exit status file appears when it has finished. The timeout is
+# generous — an install that fetches a closure and builds a system
+# takes a while, and the box is not in a hurry.
+install_waited=0
+install_done=false
+while [[ $install_waited -lt 3600 ]]; do
+    if "$g_path" remote exec -- "test -f ${install_rc_file}" 2>/dev/null; then
+        install_done=true
+        break
+    fi
+    sleep 15
+    install_waited=$(( install_waited + 15 ))
+done
+
+if [[ $install_done != true ]]; then
+    echo
+    echo "error: the install did not finish in an hour" >&2
+    echo "  the box is the installer: ssh in and look at ${install_log}" >&2
+    exit 1
+fi
+
+install_rc="$( "$g_path" remote exec -- "cat ${install_rc_file}" 2>/dev/null | tr -d '[:space:]' )"
+[[ -z "$install_rc" ]] && install_rc=1
 
 # The tail of the log, either way — it is where the answer is.
 "$g_path" remote exec -- "tail -25 ${install_log}" 2>/dev/null | tail -25
