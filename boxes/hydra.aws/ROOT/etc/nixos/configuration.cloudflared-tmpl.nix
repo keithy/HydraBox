@@ -25,50 +25,81 @@
 #
 # So the credentials are not here. They are rendered by the cook step
 # from the environment, into the box's tree, and this configuration
-# points at the rendered file — at /etc/cloudflared/hydra.json on the
-# box.
+# reads that file — at /etc/cloudflared/hydra.json on the box — for
+# the tunnel's details, and points the service at it.
 #
 # The cook step is the estate's own: it renders every "*-tmpl.*" file
 # in place, with bash-tpl, from the environment. The template is in
 # the tree at /etc/cloudflared, and it is cooked with the token from
 # the estate's secrets file. The conversion cooks the tree before it
 # copies it, so the rendered file is what reaches the box.
+#
+# So there is one file that holds the tunnel's details, and both the
+# service and this configuration are told by it. The service reads it
+# as its credentials; this reads it for the hostname, the tunnel's id
+# and the tunnel's name — and for the length of the secret, which is
+# a number and not a secret.
 
-{ config, pkgs, lib, ... }:
+{ config, pkgs, lib, self, ... }:
 
 let
-  # The hostname the tunnel answers on. It is this machine's, and it
-  # is cooked in from the environment — the local mise configuration.
-  hostname = "<% ${HYDRA__CLOUDFLARE__TUNNEL_HOSTNAME:-} %>";
+  # The tunnel's credentials, read from the file the cook rendered.
+  #
+  # The file is the JSON the service itself reads, at
+  # /etc/cloudflared/hydra.json on the box. So the layer and the
+  # service are told the same thing by the same file, and there is
+  # one place the tunnel's details live.
+  #
+  # It is read at evaluation time rather than cooked into this file,
+  # because the credentials hold the secret, and a secret in a flake
+  # is a secret in the nix store — where anyone with the store can
+  # read it, and the store is what the snapshot keeps.
+  #
+  # So the secret is read here, but only its LENGTH — which is a
+  # number, and not a secret. And the length is the whole of it:
+  # Cloudflare's secret is forty-four characters, base64 of thirty-two
+  # random bytes, and anything else is refused. So a length of
+  # forty-four says the secret was set and is the right size.
+  #
+  # The rest of it — the account, the tunnel's id and the hostname —
+  # is not secret, and it is read from the same file.
+  #
+  # Nix reads it as a path, and the path is relative to this file,
+  # so it works wherever the flake is: in the tree on this machine, and
+  # in the tree on the box.
+  #
+  # And it is read as a STRING, not as a path literal — which matters.
+  # A path literal is copied into the nix store, and the store is what
+  # the snapshot keeps, so the secret would be in it. A string is read
+  # where it lies, and nothing is copied. So the file is read in place
+  # and the secret does not enter the store.
+  #
+  # The path is self's own source, so it is the tree's path on
+  # whichever machine is evaluating — the tree on this machine, or the
+  # tree on the box.
+  credentialsPath = self.outPath + "/../cloudflared/hydra.json";
+  credentials = builtins.fromJSON (builtins.readFile credentialsPath);
 
-  # The tunnel's id, and whether its secret was given.
+  # Only the three values that are not secret, taken out of the
+  # parsed file and bound on their own.
   #
-  # The id is cooked into the credentials file, and the file is what
-  # the service reads — but a file that is not there, or a file with
-  # nothing in it, is a service that cannot work. So the id is read
-  # here too.
-  #
-  # The secret is NOT read here. It is a secret, and this file is in
-  # the flake, and a secret in a flake is a secret in the nix store.
-  # What is read is its LENGTH — which is a number, and not a secret.
-  #
-  # And the length is the whole of it: Cloudflare's secret is
-  # forty-four characters, base64 of thirty-two random bytes, and
-  # anything else is refused. So a length of forty-four says the
-  # secret was set and is the right size.
-  #
-  # Nix cannot read the tree's files, so this is the only way the
-  # layer can know whether the box was configured at all.
-  tunnelId = "<% ${HYDRA__CLOUDFLARE__TUNNEL_ID:-} %>";
-  secretLength = "<% ${#HYDRA__CLOUDFLARE__TUNNEL_TOKEN} %>";
+  # The parsed file holds the secret, and it is dropped here — what
+  # is left is the hostname, the tunnel's id and the tunnel's name,
+  # and a number that is the length of the secret. Nothing that
+  # carries the secret's value is bound, so nothing that carries it
+  # can reach the store.
+  hostname = credentials.Hostname;
+  tunnelId = credentials.TunnelID;
+  tunnelName = credentials.TunnelName;
 
-  # The tunnel's name. It is the module's name for the tunnel, and it
-  # is also part of the unit's name — the module makes a unit called
-  # cloudflared-tunnel-<name> for each tunnel it is told about. So it
-  # is bound once, and both use it: two substitutions of the same
-  # variable could disagree, and then the layer would be overriding a
-  # unit that does not exist.
-  tunnelName = "<% ${HYDRA__CLOUDFLARE__TUNNEL_NAME:-hydra} %>";
+  # The secret's length, and nothing else of it.
+  #
+  # The length is a number, and not a secret. And the length is the
+  # whole of it: Cloudflare's secret is forty-four characters, base64
+  # of thirty-two random bytes, and anything else is refused. So a
+  # length of forty-four says the secret was set and is the right
+  # size.
+  secretLength = toString (builtins.stringLength credentials.TunnelSecret);
 
   # The tunnel is configured, or it is not.
   #
