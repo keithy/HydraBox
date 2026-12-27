@@ -34,6 +34,15 @@ HYDRABOX_HYDRA_PROJECT="${HYDRABOX_HYDRA_PROJECT:-hydrabox}"
 # The account is made if it is not there, and its roles are set if
 # they are not right. Creating an account that already exists is not
 # an error: the tool updates it, and says so.
+#
+# The roles are Hydra's own names, bare. "hydra_admin" is what the
+# LDAP mapping calls the admin role, and it is not what the database
+# holds: Hydra checks
+#
+#   $c->user_exists && $c->check_user_roles('admin')
+#
+# so a role of "hydra_admin" matches nothing, and the account has no
+# privileges at all.
 hydrabox_hydra_ensure_user ()
 {
     local user="$1"
@@ -41,9 +50,14 @@ hydrabox_hydra_ensure_user ()
     # The password is not asked for. Hydra needs one to log in, and a
     # build host has no one to type it: the account is only ever used
     # by the evaluator, over the local socket.
+    #
+    # This is the build account, not the administrator. The
+    # administrator is a person, and 'hb user' makes that one — with
+    # a password, and from the secrets file. The build account only
+    # needs to evaluate jobsets.
     hb remote exec -- "
         if [ -e /run/hydra ]; then
-            hydra-create-user '${user}' --role builder --role hydra 2>&1 | tail -3
+            hydra-create-user '${user}' --role eval-jobset 2>&1 | tail -3
         else
             echo 'hydra is not on this host yet' >&2
             exit 1

@@ -134,9 +134,44 @@ hb resume         a new server from the snapshot
 hb release        park the host; --destroy deletes it instead
 hb rent           just create the host
 hb host-select    choose the host, and write the configuration
+hb user           create the Hydra administrator on the host
 hb remote ...     the remote machinery, from buildbox
 hb setup          install hb itself
 ```
+
+### hb user
+
+**The account a person logs into Hydra with.** The box's configuration
+makes no user — a converted box has a Hydra with no way into it — so
+this is where the account comes from.
+
+```
+hb user                    the name and password from the environment
+hb user --name=hydra --password=...
+```
+
+**The name and the password come from the environment by default** —
+the secrets file, which mise reads:
+
+```
+HYDRA__CLOUDFLARE__ADMIN_USER
+HYDRA__CLOUDFLARE__ADMIN_PASSWORD
+```
+
+**The password is hashed here, and only the hash goes to the box.**
+Hydra stores an Argon2id hash, and `hydra-create-user` takes one with
+`--password-hash`, so the plaintext never leaves this machine. The
+password goes into the hashing on its standard input, so it is not in
+the hashing's arguments either.
+
+**The roles are Hydra's own names, bare** — `admin`,
+`eval-jobset`, `create-projects`, `cancel-build`, `bump-to-front`,
+`restart-jobs`. They are not the LDAP-mapped names: `hydra_admin`
+matches nothing, and an account with it has no privileges at all.
+
+**A password on the command line is in the process list.** The
+environment is the better route, and it is the one the secrets file
+is for.
 
 ## The host
 

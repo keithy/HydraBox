@@ -20,6 +20,12 @@ mutagen = "latest"
 jq = "latest"
 # The Cloudflare client, in the cloudflare-tool sub-suite.
 nim = "latest"
+# The argon2 hashing, for the Hydra administrator's password.
+#
+# uv runs the hashing with argon2-cffi fetched into a throwaway
+# environment, so the library is not installed on this machine and
+# the plaintext never reaches anything but the hashing.
+uv = "latest"
 
 
 # The Cloudflare tunnel that publishes this box.

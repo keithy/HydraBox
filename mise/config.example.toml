@@ -32,3 +32,13 @@
 # HYDRA__CLOUDFLARE__TUNNEL_NAME = "hydra"
 # HYDRA__CLOUDFLARE__TUNNEL_ID = "the-tunnel's-id"
 # HYDRA__CLOUDFLARE__TUNNEL_HOSTNAME = "hydra.your-domain.com"
+
+# The Hydra administrator — the account a person logs in with.
+#
+# The password is a secret, so it lives in the secrets file above,
+# and not here. 'hb user' reads these, hashes the password, and sends
+# only the hash to the box — so the password never leaves this
+# machine.
+#
+# HYDRA__CLOUDFLARE__ADMIN_USER = "hydra"
+# HYDRA__CLOUDFLARE__ADMIN_PASSWORD = "a-long-password"
