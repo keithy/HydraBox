@@ -94,6 +94,15 @@ let
   enabled = configured;
 in
 {
+  # The layer below.
+  #
+  # Each layer imports the one below it, so the chain is in the files
+  # where a person reads it — and this layer is complete on its own.
+  # The estate's layers are chained the same way.
+  imports = [
+    ./configuration.hydra.nix
+  ];
+
   # --- the tunnel -------------------------------------------------------
 
   config = lib.mkIf enabled {

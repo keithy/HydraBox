@@ -33,10 +33,6 @@
       # services can still install, so it says whether the disk and
       # the system are the problem, or the services.
       #
-      # The estate calls its own floor "base". This one is called
-      # "box" because what it holds is the box — the disk and the
-      # machine — and the layers above it add what the box does.
-      #
       # It is called box because that is what it holds: the box
       # layer, which is what this host is as a machine. The estate
       # names its own layers the same way.
@@ -51,28 +47,22 @@
 
       # The host, with what every host of this kind has on it.
       #
-      # The box, plus the base: the packages and the diagnostics a
-      # build host wants. The box's module list is taken from the
-      # box's own configuration, so the layers are built on one
-      # another rather than listed side by side — and a change to the
-      # box cannot be forgotten in the layers above.
+      # The base — the packages and the diagnostics a build host
+      # wants.
+      #
+      # Each output is one layer, and each layer imports the one
+      # below it, so the chain is in the layer files where a person
+      # reads it. The outputs are thin on purpose: they name their
+      # layer and nothing more.
       nixosConfigurations.base = nixpkgs.lib.nixosSystem {
         system = "x86_64-linux";
-        modules = [
-          self.nixosConfigurations.box.config.nixpkgs.modules
-          ./configuration.base.nix
-        ];
+        modules = [ ./configuration.base.nix ];
       };
 
       # The host: a Hydra CI server.
-      #
-      # The base, plus the Hydra services.
       nixosConfigurations.hydra = nixpkgs.lib.nixosSystem {
         system = "x86_64-linux";
-        modules = [
-          self.nixosConfigurations.base.config.nixpkgs.modules
-          ./configuration.hydra.nix
-        ];
+        modules = [ ./configuration.hydra.nix ];
       };
 
       # The host, as a Kubernetes node as well.
@@ -82,11 +72,7 @@
       # the one that has Kubernetes in it.
       nixosConfigurations.hydra-k8s = nixpkgs.lib.nixosSystem {
         system = "x86_64-linux";
-        modules = [
-          self.nixosConfigurations.base.config.nixpkgs.modules
-          ./configuration.hydra.nix
-          ./configuration.k8s.nix
-        ];
+        modules = [ ./configuration.k8s.nix ];
       };
 
       # The host, published through a Cloudflare tunnel.
@@ -96,11 +82,7 @@
       # this is the one that publishes itself through a tunnel.
       nixosConfigurations.hydra-cloudflared = nixpkgs.lib.nixosSystem {
         system = "x86_64-linux";
-        modules = [
-          self.nixosConfigurations.base.config.nixpkgs.modules
-          ./configuration.hydra.nix
-          ./configuration.cloudflared.nix
-        ];
+        modules = [ ./configuration.cloudflared.nix ];
       };
 
       # The hosts, as packages, for the boxes that want to build them.

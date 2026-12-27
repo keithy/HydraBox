@@ -16,6 +16,15 @@
 { config, pkgs, lib, ... }:
 
 {
+  # The layer below.
+  #
+  # Each layer imports the one below it, so the chain is in the files
+  # where a person reads it — and this layer is complete on its own.
+  # The estate's layers are chained the same way.
+  imports = [
+    ./configuration.base.nix
+  ];
+
   # The host is a build machine, so it is trusted: it runs the builds,
   # and the builds are the estate's own.
   nix.settings.trusted-users = [ "root" "@hydra" "@hydra-builder" ];
