@@ -32,7 +32,15 @@
       # layer — and it is what a box with too little memory for the
       # services can still install, so it says whether the disk and
       # the system are the problem, or the services.
-      nixosConfigurations.nixos = nixpkgs.lib.nixosSystem {
+      #
+      # The estate calls its own floor "base". This one is called
+      # "box" because what it holds is the box — the disk and the
+      # machine — and the layers above it add what the box does.
+      #
+      # It is called box because that is what it holds: the box
+      # layer, which is what this host is as a machine. The estate
+      # names its own layers the same way.
+      nixosConfigurations.box = nixpkgs.lib.nixosSystem {
         system = "x86_64-linux";
         modules = [
           disko.nixosModules.disko
@@ -43,14 +51,14 @@
 
       # The host: a Hydra CI server.
       #
-      # The floor, plus the Hydra services. The floor's module list is
-      # taken from the floor's own configuration, so the layers are
+      # The box, plus the Hydra services. The box's module list is
+      # taken from the box's own configuration, so the layers are
       # built on one another rather than listed side by side — and a
-      # change to the floor cannot be forgotten in the layers above.
+      # change to the box cannot be forgotten in the layers above.
       nixosConfigurations.hydra = nixpkgs.lib.nixosSystem {
         system = "x86_64-linux";
         modules = [
-          self.nixosConfigurations.nixos.config.nixpkgs.modules
+          self.nixosConfigurations.box.config.nixpkgs.modules
           ./configuration.hydra.nix
         ];
       };
@@ -63,7 +71,7 @@
       nixosConfigurations.hydra-k8s = nixpkgs.lib.nixosSystem {
         system = "x86_64-linux";
         modules = [
-          self.nixosConfigurations.nixos.config.nixpkgs.modules
+          self.nixosConfigurations.box.config.nixpkgs.modules
           ./configuration.hydra.nix
           ./configuration.k8s.nix
         ];
@@ -77,15 +85,15 @@
       nixosConfigurations.hydra-cloudflared = nixpkgs.lib.nixosSystem {
         system = "x86_64-linux";
         modules = [
-          self.nixosConfigurations.nixos.config.nixpkgs.modules
+          self.nixosConfigurations.box.config.nixpkgs.modules
           ./configuration.hydra.nix
           ./configuration.cloudflared.nix
         ];
       };
 
       # The hosts, as packages, for the boxes that want to build them.
-      packages.x86_64-linux.nixos =
-        self.nixosConfigurations.nixos.config.system.build.toplevel;
+      packages.x86_64-linux.box =
+        self.nixosConfigurations.box.config.system.build.toplevel;
       packages.x86_64-linux.hydra =
         self.nixosConfigurations.hydra.config.system.build.toplevel;
       packages.x86_64-linux.hydra-k8s =
