@@ -202,12 +202,24 @@ hydrabox_host_ssh_key ()
 #
 # The name is a pattern with wildcards around it, so that it matches
 # the "prep^" prefixed form the estate reaches a disposable host by.
+#
+# And it is the FULL name — the box's name and its family — because
+# the family is what makes it unique. Two boxes on different clouds
+# are both named "hydra", and a pattern of "*hydra*" matches both, so
+# ssh reads one box's config for the other: it resolved hydra.hcloud
+# to hydra.aws's address, and the conversion sat retrying a
+# terminated instance for seventy-six minutes.
+#
+# The estate's own configs name their boxes the same way — the name
+# and the family, "*field.demo*", "*luke.lab*" — and that is what
+# keeps them apart.
 hydrabox_host_write_ssh_config ()
 {
     local box_json="$1" address="$2"
 
     local host user port key box_dir
-    host="$(jq -r '.box.name // empty' "$box_json" 2>/dev/null)"
+    host="$(jq -r '.ssh.config_host // empty' "$box_json" 2>/dev/null)"
+    [[ -z "$host" ]] || host="$(jq -r '.box.fullName // .box.name // empty' "$box_json" 2>/dev/null)"
     [[ -z "$host" ]] && return 1
 
     box_dir="$(dirname "$box_json")"

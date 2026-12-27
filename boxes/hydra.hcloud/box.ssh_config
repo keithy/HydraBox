@@ -1,5 +1,5 @@
-Host hydra.demo
+Host *hydra.hcloud*
     User root
     Port 22
     IdentityFile /Users/keith/.ssh/hydrabox-key.pem
-    Hostname 91.98.135.188
+    Hostname 178.104.40.71
