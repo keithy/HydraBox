@@ -61,6 +61,28 @@
     # up, and ncdu is how you see it.
     ncdu
 
+    # The root user's profile, and where it lands.
+    #
+    # It is /etc/nixos, because that is where the box's configuration
+    # is — it is the tree that becomes the system's root — and that
+    # is what somebody ssh'ing into the box wants to read.
+    #
+    # It is a file with a destination, rather than an entry in
+    # environment.etc: that option's source is a PATH, so a script's
+    # text is not what it takes. The estate's own root layer does it
+    # this way — writeTextFile with a destination — and that is the
+    # shape to follow.
+    (writeTextFile {
+      name = "box-bash-profile";
+      text = ''
+        if [ -f /etc/profile ]; then
+            . /etc/profile
+        fi
+        cd /etc/nixos
+      '';
+      destination = "/root/.bash_profile";
+    })
+
     # The store's own report.
     #
     # The store is the reason this tool exists: it holds the built
@@ -92,10 +114,15 @@
   # what somebody ssh'ing into the box wants to read.
   users.users.root.shell = pkgs.bashInteractive;
 
-  environment.etc."profile.d/box.sh".source = ''
-    if [ -f /etc/profile ]; then
-        . /etc/profile
-    fi
-    cd /etc/nixos
-  '';
+  # The root user's profile, and where it lands.
+  #
+  # It is /etc/nixos, because that is where the box's configuration
+  # is — it is the tree that becomes the system's root — and that is
+  # what somebody ssh'ing into the box wants to read.
+  #
+  # It is a file with a destination, rather than an entry in
+  # environment.etc: that option's source is a PATH, so a script's
+  # text is not what it takes. The estate's own root layer does it
+  # this way — writeTextFile with a destination — and that is the
+  # shape to follow.
 }
