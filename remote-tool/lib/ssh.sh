@@ -73,9 +73,15 @@ remote_ssh_options ()
     # The connect timeout is for a host that does not answer at all.
     # The keepalive is for one that answers but has gone away: ssh
     # asks, and if nothing comes back it gives up.
+    #
+    # The keepalive is generous, because the long jobs are quiet for
+    # a long time — an install fetches a closure and builds a system
+    # without saying anything for minutes at a stretch. At ten seconds
+    # and three tries, ssh gave up in thirty and took the install with
+    # it.
     _opts+=(-o ConnectTimeout=10)
-    _opts+=(-o ServerAliveInterval=10)
-    _opts+=(-o ServerAliveCountMax=3)
+    _opts+=(-o ServerAliveInterval=60)
+    _opts+=(-o ServerAliveCountMax=10)
 
     return 0
 }
