@@ -39,7 +39,7 @@
 let
   # The hostname the tunnel answers on. It is this machine's, and it
   # is cooked in from the environment — the local mise configuration.
-  hostname = "<% ${HYDRA__CLOUDFLARE__TUNNEL_HOSTNAME:-} %>";
+  hostname = "hydra.angelic.cloud";
 
   # The tunnel's id, and whether its secret was given.
   #
@@ -59,8 +59,8 @@ let
   #
   # Nix cannot read the tree's files, so this is the only way the
   # layer can know whether the box was configured at all.
-  tunnelId = "<% ${HYDRA__CLOUDFLARE__TUNNEL_ID:-} %>";
-  secretLength = "<% ${#HYDRA__CLOUDFLARE__TUNNEL_TOKEN} %>";
+  tunnelId = "0d77f15f-c712-48ab-ac75-7bb352b756fb";
+  secretLength = "44";
 
   # The tunnel's name. It is the module's name for the tunnel, and it
   # is also part of the unit's name — the module makes a unit called
@@ -68,7 +68,7 @@ let
   # is bound once, and both use it: two substitutions of the same
   # variable could disagree, and then the layer would be overriding a
   # unit that does not exist.
-  tunnelName = "<% ${HYDRA__CLOUDFLARE__TUNNEL_NAME:-hydra} %>";
+  tunnelName = "hydra";
 
   # The tunnel is configured, or it is not.
   #
