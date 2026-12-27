@@ -46,6 +46,27 @@
     ./disko.nix
   ];
 
+  # The boot loader.
+  #
+  # The box is a UEFI machine, and the firmware boots the EFI system
+  # partition — so the boot loader has to be installed there, or the
+  # firmware falls through to its own shell and the box stops
+  # there:
+  #
+  #   UEFI Interactive Shell v2.2
+  #   Press ESC in 1 seconds to skip startup.nsh or any other key to continue.
+  #
+  # systemd-boot is the one, and the ESP is already mounted at /boot
+  # by the disk layout, which is where it wants to be.
+  #
+  # The configuration limit is the number of boot entries kept. The
+  # default is 100, and a box that is converted often accumulates
+  # them; the estate keeps six.
+  boot.loader.systemd-boot = {
+    enable = true;
+    configurationLimit = 6;
+  };
+
   networking.hostName = "hydra";
 
   # The host is reached over ssh, and the key is the box's own — the
