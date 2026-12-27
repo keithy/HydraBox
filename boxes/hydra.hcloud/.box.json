@@ -3,7 +3,7 @@
     "name": "hydra",
     "family": "hcloud",
     "fullName": "hydra.hcloud",
-    "desc": "Hetzner cx43 x86 Hydra host (8 vCPU / 16GB) — parked, not destroyed",
+    "desc": "Hetzner ccx23 x86 Hydra host (4 dedicated vCPU / 16GB) — parked, not destroyed",
     "provider": "hetzner",
     "instanceId": "",
     "label": "",
@@ -13,8 +13,8 @@
       "networkZone": "eu-central"
     },
     "instance": {
-      "shape": "cx43",
-      "spec": "8 vCPU.16GB.SSD",
+      "shape": "ccx23",
+      "spec": "4 dedicated vCPU.16GB.SSD",
       "docs": "https://www.hetzner.com/cloud#pricing",
       "image": "ubuntu-24.04",
       "userData": ""
@@ -30,13 +30,21 @@
     "keyName": "hydrabox-key",
     "keyFile": "~/.ssh/hydrabox-key.pem"
   },
+  "probe": {
+    "enable": true,
+    "from": [
+      "/etc",
+      "/boot/.box.json"
+    ],
+    "to": "/Users/keith/code/HydraBox/boxes/hydra.hcloud/(probed)"
+  },
   "cook": {
     "templates": "inplace-bash-tpl",
     "infix": "-tmpl.",
     "plate": []
   },
   "meta": {
-    "costNote": "Hetzner cx43: ~€0.026/hr while it runs; a stopped server is still billed, so a parked host is a snapshot",
+    "costNote": "Hetzner ccx23: ~€0.168/hr while it runs; a stopped server is still billed, so a parked host is a snapshot",
     "purpose": "Disposable large x86 Hydra CI host — parked between builds",
     "size": "large",
     "arch": "amd64",
@@ -44,5 +52,8 @@
     "nixosChannel": "26.11",
     "nixosConfig": "ROOT/etc/nixos",
     "nixosOutput": "hydra-cloudflared"
+  },
+  "generated": {
+    "sources": "b986a41314c34352e948dff6ffde46bc57ae0d1376a5491fc7023fce3ce09275"
   }
 }

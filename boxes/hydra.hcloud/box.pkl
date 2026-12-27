@@ -40,9 +40,9 @@ import "../../bashaform/hetzner/_location/locations.pkl" as loc
 box: shape.HostBox = new {
     name = "hydra"
     family = "hcloud"
-    desc = "Hetzner cx43 x86 Hydra host (8 vCPU / 16GB) — parked, not destroyed"
+    desc = "Hetzner ccx23 x86 Hydra host (4 dedicated vCPU / 16GB) — parked, not destroyed"
     location = loc.nbg1
-    instance = shape.cx43_ubuntu_24_04
+    instance = shape.ccx23_ubuntu_24_04
 }
 
 ssh: shape.Ssh = new {
@@ -68,7 +68,7 @@ cook: shape.Cook = new {
 }
 
 meta = new Dynamic {
-    costNote = "Hetzner cx43: ~€0.026/hr while it runs; a stopped server is still billed, so a parked host is a snapshot"
+    costNote = "Hetzner ccx23: ~€0.168/hr while it runs; a stopped server is still billed, so a parked host is a snapshot"
     purpose = "Disposable large x86 Hydra CI host — parked between builds"
 
     // The size and arch the resolver matches on.
