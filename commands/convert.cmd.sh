@@ -439,33 +439,87 @@ extra_files="--extra-files ${remote_flake}"
 # The install.
 #
 # The install is long — it fetches the whole closure and builds the
-# system — and it runs over the ssh, in the foreground, because
-# nixos-anywhere keeps the key it uses to reach the box in a
-# temporary directory and removes it on exit. Detached, the shell's
-# exit trap fires when the ssh is killed and takes the key with it:
+# system — and it is detached, because the ssh that starts it will not
+# last: an install is quiet for minutes at a stretch, and ssh's
+# keepalive gives up. When it does, the install dies with it, the log
+# stops mid-fetch with no error anywhere, and the box is left
+# half-way.
+#
+# But nixos-anywhere cannot simply be detached: it keeps the key it
+# uses to reach the box in a temporary directory and removes it on
+# exit, and the trap fires when the shell exits — which is what
+# detaching causes:
 #
 #   Warning: Identity file /tmp/tmp.XXXX/nixos-anywhere not accessible
-#   Permission denied, please try again.
 #   Received disconnect from 127.0.0.1 port 22:2: Too many authentication failures
 #
-# So the ssh is kept alive for the install's duration, and the install
-# runs in the foreground with it.
+# So it is detached with setsid, which puts it in a new session with
+# no controlling terminal: the ssh dies, and nixos-anywhere's shell
+# does not, so the trap does not fire and the key stays.
 #
-# The output goes to a file on the box, because a pipe loses the exit
-# status and a failed install that looks like a successful one is the
-# worst outcome.
+# And it is given the box's own key with -i, so it does not generate
+# one at all — the key it uses is then the key the box already
+# accepts.
+#
+# The exit status is written by the wrapper, because that is the only
+# thing that survives to write it.
 install_log="${remote_home}/hydrabox-install.log"
+install_rc_file="${remote_home}/hydrabox-install.rc"
 
-timeout 3600 "$g_path" remote exec -- "
-    ${remote_sudo} nix run github:nix-community/nixos-anywhere -- \\
-        --flake ${remote_flake}/${flake_path}#${output} \\
-        --target-host ${ssh_user}@127.0.0.1 \\
-        --phases disko,install \\
-        ${extra_files} \\
-        --generate-hardware-config nixos-generate-config ./hardware-configuration.nix \\
-        > ${install_log} 2>&1
+# The key, on the box.
+#
+# nixos-anywhere is given the box's own key, so it does not generate
+# one — and so the key it uses is one the box already accepts. The
+# key is copied here because nixos-anywhere's -i names a file on the
+# machine it runs on, and it runs on the box.
+cp "$key" "${ssh_user}@${address}:${remote_home}/hydrabox-key" 2>/dev/null || true
+"$g_path" remote exec -- "chmod 600 ${remote_home}/hydrabox-key" 2>/dev/null || true
+
+"$g_path" remote exec -- "
+    set -e
+    rm -f ${install_log} ${install_rc_file}
+    cat > ${remote_home}/hydrabox-install.sh <<INSTALLER
+#!/bin/sh
+${remote_sudo} nix run github:nix-community/nixos-anywhere -- \\
+    --flake ${remote_flake}/${flake_path}#${output} \\
+    --target-host ${ssh_user}@127.0.0.1 \\
+    --phases disko,install \\
+    ${extra_files} \\
+    --generate-hardware-config nixos-generate-config ./hardware-configuration.nix \\
+    -i ${remote_home}/hydrabox-key \\
+    > ${install_log} 2>&1
+echo \$? > ${install_rc_file}
+INSTALLER
+    chmod +x ${remote_home}/hydrabox-install.sh
+    setsid ${remote_home}/hydrabox-install.sh >/dev/null 2>&1 < /dev/null &
 " >/dev/null 2>&1
-install_rc=$?
+
+# And then wait for it.
+#
+# The wait is by the exit status file: the install writes it when it
+# has finished, and the log says how it went. The timeout is an hour
+# — an install that fetches a closure and builds a system takes a
+# while, and the box is not in a hurry.
+install_waited=0
+install_done=false
+while [[ $install_waited -lt 3600 ]]; do
+    if "$g_path" remote exec -- "test -f ${install_rc_file}" 2>/dev/null; then
+        install_done=true
+        break
+    fi
+    sleep 15
+    install_waited=$(( install_waited + 15 ))
+done
+
+if [[ $install_done != true ]]; then
+    echo
+    echo "error: the install did not finish in an hour" >&2
+    echo "  the box is the installer: ssh in and look at ${install_log}" >&2
+    exit 1
+fi
+
+install_rc="$( "$g_path" remote exec -- "cat ${install_rc_file}" 2>/dev/null | tr -d '[:space:]' )"
+[[ -z "$install_rc" ]] && install_rc=1
 
 # The tail of the log, either way — it is where the answer is.
 "$g_path" remote exec -- "tail -25 ${install_log}" 2>/dev/null | tail -25
