@@ -57,6 +57,26 @@ remote_ssh_options ()
     _opts+=(-o StrictHostKeyChecking=no)
     _opts+=(-o UserKnownHostsFile=/dev/null)
 
+    # The timeouts.
+    #
+    # Without them ssh waits for ever: it does not give up on a host
+    # that does not answer, and it does not notice that the machine
+    # it was talking to has been replaced underneath it.
+    #
+    # That is not a theoretical problem. The conversion runs the
+    # installer's download over ssh, and then kexecs the box into the
+    # installer — which replaces the kernel under the very ssh
+    # connection that is running it. The download had finished, but
+    # the connection never closed, and the conversion sat there for
+    # seventy-eight minutes.
+    #
+    # The connect timeout is for a host that does not answer at all.
+    # The keepalive is for one that answers but has gone away: ssh
+    # asks, and if nothing comes back it gives up.
+    _opts+=(-o ConnectTimeout=10)
+    _opts+=(-o ServerAliveInterval=10)
+    _opts+=(-o ServerAliveCountMax=3)
+
     return 0
 }
 

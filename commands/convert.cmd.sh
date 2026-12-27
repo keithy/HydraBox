@@ -251,12 +251,23 @@ if ! "$g_path" remote exec -- "
 fi
 
 # The kexec: the box's kernel is replaced with the installer's.
+#
+# The connection is expected to die — that is what kexec does, and it
+# is what happens: the kernel is replaced under the ssh that is running
+# it. So the ssh is given a timeout, and it is given a short one,
+# because the kexec happens in six seconds and the ssh has nothing
+# left to say after that.
+#
+# Without it the ssh waits for the connection to close, and the
+# connection never closes: the machine it was talking to has been
+# replaced underneath it. The conversion sat there for seventy-eight
+# minutes once, waiting for a download that had already finished.
 echo
 echo "  kexecing into the installer"
-if ! "$g_path" remote exec -- "${remote_sudo} ${remote_home}/kexec/run" >/dev/null 2>&1; then
-    # The connection is expected to die as the kernel is replaced.
-    echo "  the connection dropped, which is what kexec does"
-fi
+timeout 60 "$g_path" remote exec -- "${remote_sudo} ${remote_home}/kexec/run" >/dev/null 2>&1
+# The connection is expected to die as the kernel is replaced, so
+# there is nothing to say about how it ended.
+echo "  the connection dropped, which is what kexec does"
 fi
 
 # --- 2. wait for the installer ------------------------------------------
