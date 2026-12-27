@@ -71,7 +71,12 @@ let
   # of thirty-two random bytes, and anything else is refused. So a
   # length of forty-four says the secret was set and is the right
   # size.
-  secretLength = details.SecretLength;
+  # The length, as a string — so it can be compared with the length
+  # Cloudflare expects, which is written as a string here too.
+  #
+  # toString, because Nix will not coerce an integer into a string
+  # with the "${}" form: it says so.
+  secretLength = toString details.SecretLength;
 
   # The tunnel is configured, or it is not.
   #
