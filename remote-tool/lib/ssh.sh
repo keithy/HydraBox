@@ -76,12 +76,19 @@ remote_ssh_options ()
     #
     # The keepalive is generous, because the long jobs are quiet for
     # a long time — an install fetches a closure and builds a system
-    # without saying anything for minutes at a stretch. At ten seconds
-    # and three tries, ssh gave up in thirty and took the install with
-    # it.
+    # without saying anything for minutes at a stretch, and the fetch
+    # of a big closure is quiet for ten minutes and more.
+    #
+    # At ten seconds and three tries, ssh gave up in thirty and took
+    # the install with it. At sixty and ten, it gave up in ten
+    # minutes, and the install died mid-fetch with no error anywhere:
+    # the log simply stopped.
+    #
+    # Five minutes and twenty tries is an hour of silence, which is
+    # longer than any install takes between saying anything.
     _opts+=(-o ConnectTimeout=10)
-    _opts+=(-o ServerAliveInterval=60)
-    _opts+=(-o ServerAliveCountMax=10)
+    _opts+=(-o ServerAliveInterval=300)
+    _opts+=(-o ServerAliveCountMax=20)
 
     return 0
 }
