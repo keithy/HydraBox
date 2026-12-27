@@ -501,7 +501,15 @@ cat > "$install_script" <<'INSTALLER'
 # substitutions of its own.
 install_log="$1"
 install_rc_file="$2"
-shift 2
+install_cmd="$3"
+shift 3
+
+# The command is one string, quoted so that it survives the journey
+# — the flake's URI carries a "#", and bare that would start a
+# comment. So it is split here, on the box, by the shell that will
+# run it.
+eval "set -- $install_cmd"
+
 "$@" > "$install_log" 2>&1
 echo $? > "$install_rc_file"
 INSTALLER
@@ -536,14 +544,14 @@ install_cmd=(
 # 3.2 on macOS does not have.
 install_args=""
 for install_arg in "${install_cmd[@]}"; do
-    install_args+=" $(printf "'%s'" "$install_arg")" 
+    install_args+=" '${install_arg}'" 
 done
 
 "$g_path" remote exec -- "
     set -e
     rm -f ${install_log} ${install_rc_file}
     chmod +x ${remote_home}/hydrabox-install.sh
-    setsid ${remote_home}/hydrabox-install.sh ${install_log} ${install_rc_file}${install_args} >/dev/null 2>&1 < /dev/null &
+    setsid ${remote_home}/hydrabox-install.sh ${install_log} ${install_rc_file} "${install_args}" >/dev/null 2>&1 < /dev/null &
 " >/dev/null 2>&1
 
 # And then wait for it.
