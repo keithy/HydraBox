@@ -24,73 +24,51 @@
 # and the store is what the snapshot keeps.
 #
 # So the credentials are not here. They are rendered by the cook step
-# from the environment, into the box's tree, at /etc/cloudflared on
-# the box, and this configuration points the service at that file.
+# from the environment, into the box's tree, and this configuration
+# points at the rendered file — at /etc/cloudflared/hydra.json on the
+# box.
 #
 # The cook step is the estate's own: it renders every "*-tmpl.*" file
 # in place, with bash-tpl, from the environment. The template is in
 # the tree at /etc/cloudflared, and it is cooked with the token from
 # the estate's secrets file. The conversion cooks the tree before it
 # copies it, so the rendered file is what reaches the box.
-#
-# But the layer needs to know the tunnel's hostname, its id and its
-# name — and it cannot read the credentials to find out, because
-# reading them would put the secret in the nix store.
-#
-# So there are two files. The credentials, with the secret, which the
-# service reads and Nix does not. And the details — the account, the
-# id, the name, the hostname, and the secret's LENGTH — which this
-# reads, and which Nix may copy into the store because there is
-# nothing secret in it.
-#
-# The length is a number, and not a secret, and it is the whole of
-# what the layer needs to know about the secret: Cloudflare's is
-# forty-four characters, and anything else is refused.
 
 { config, pkgs, lib, ... }:
 
 let
-  # The tunnel's details, read from the file the cook rendered.
-  #
-  # The account, the tunnel's id, the tunnel's name and the hostname
-  # it answers on. They are read from a file beside the credentials
-  # — hydra-details.json, at /etc/cloudflared on the box.
-  #
-  # It is a separate file from the credentials because the credentials
-  # hold the secret, and a secret that Nix reads is a secret in the
-  # nix store — where anyone with the store can read it, and the
-  # store is what the snapshot keeps. This file holds no secret, so
-  # Nix may copy it into the store, which is harmless.
-  #
-  # So the secret is in exactly one file, and that file is not read
-  # by Nix at all. The layer reads the details; the service reads the
-  # credentials.
-  #
-  # The path is relative to this file, so it works wherever the tree
-  # is: here on the machine that cooks it, or on the box.
-  details = builtins.fromJSON (builtins.readFile ../cloudflared/hydra-details.json);
+  # The hostname the tunnel answers on. It is this machine's, and it
+  # is cooked in from the environment — the local mise configuration.
+  hostname = "<% ${HYDRA__CLOUDFLARE__TUNNEL_HOSTNAME:-} %>";
 
-  hostname = details.Hostname;
-  tunnelId = details.TunnelID;
-  tunnelName = details.TunnelName;
-
-  # Whether the tunnel's secret was given.
+  # The tunnel's id, and whether its secret was given.
   #
-  # The secret is NOT read here. It is a secret, and the file it is
-  # in is not read by Nix, so what is known is its LENGTH — which is
-  # a number, and not a secret.
+  # The id is cooked into the credentials file, and the file is what
+  # the service reads — but a file that is not there, or a file with
+  # nothing in it, is a service that cannot work. So the id is read
+  # here too.
+  #
+  # The secret is NOT read here. It is a secret, and this file is in
+  # the flake, and a secret in a flake is a secret in the nix store.
+  # What is read is its LENGTH — which is a number, and not a secret.
   #
   # And the length is the whole of it: Cloudflare's secret is
   # forty-four characters, base64 of thirty-two random bytes, and
   # anything else is refused. So a length of forty-four says the
   # secret was set and is the right size.
   #
-  # The length comes from the details file, which carries it.
-  #
-  # The details file holds the secret's length, and not the secret.
-  # That is why it is a separate file and not just the credentials:
-  # this one can be read by Nix, and the credentials cannot.
-  secretLength = toString details.SecretLength;
+  # Nix cannot read the tree's files, so this is the only way the
+  # layer can know whether the box was configured at all.
+  tunnelId = "<% ${HYDRA__CLOUDFLARE__TUNNEL_ID:-} %>";
+  secretLength = "<% ${#HYDRA__CLOUDFLARE__TUNNEL_TOKEN} %>";
+
+  # The tunnel's name. It is the module's name for the tunnel, and it
+  # is also part of the unit's name — the module makes a unit called
+  # cloudflared-tunnel-<name> for each tunnel it is told about. So it
+  # is bound once, and both use it: two substitutions of the same
+  # variable could disagree, and then the layer would be overriding a
+  # unit that does not exist.
+  tunnelName = "<% ${HYDRA__CLOUDFLARE__TUNNEL_NAME:-hydra} %>";
 
   # The tunnel is configured, or it is not.
   #
