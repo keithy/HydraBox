@@ -176,24 +176,34 @@ in
       # The raw systemd settings, which NixOS does not have an option
       # for: ConditionPathExists and RestartSec are systemd's own, and
       # they go in the unit's [Service] section as they are.
-      extraConfig = ''
-        ConditionPathExists=/etc/cloudflared/hydra.json
-        RestartSec=30
-      '';
+      #
+      # serviceConfig, not extraConfig: there is no extraConfig
+      # option, and the error says so —
+      #
+      #   Did you mean systemd.services.cloudflared-tunnel-hydra.unitConfig,
+      #   systemd.services.cloudflared-tunnel-hydra.serviceConfig ...?
+      #
+      # And they are [Service] settings, so serviceConfig is where
+      # they belong; unitConfig is the [Unit] section, and a
+      # ConditionPath there would not be read.
+      serviceConfig = {
+        ConditionPathExists = "/etc/cloudflared/hydra.json";
+        RestartSec = 30;
 
-      # The credential, from the box's own disk.
-      #
-      # The module reads the option above and puts it in the unit's
-      # LoadCredential — and the option is a path, so the value would
-      # be in the store. This puts the file's real path there
-      # instead: /etc/cloudflared/hydra.json, which is where the
-      # tree puts it and where the service reads it.
-      #
-      # systemd reads a LoadCredential path when the service starts,
-      # and it need not be a store path — it need only be a file.
-      serviceConfig.LoadCredential = [
-        "credentials.json:/etc/cloudflared/hydra.json"
-      ];
+        # The credential, from the box's own disk.
+        #
+        # The module reads the option above and puts it in the
+        # unit's LoadCredential — and the option is a path, so the
+        # value would be in the store. This puts the file's real path
+        # there instead: /etc/cloudflared/hydra.json, which is where
+        # the tree puts it and where the service reads it.
+        #
+        # systemd reads a LoadCredential path when the service starts,
+        # and it need not be a store path — it need only be a file.
+        LoadCredential = [
+          "credentials.json:/etc/cloudflared/hydra.json"
+        ];
+      };
     };
   };
 }
