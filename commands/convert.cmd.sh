@@ -519,7 +519,7 @@ rm -f "$install_script"
 # The command the script runs, as arguments — the nix invocation
 # with every option, and the two paths.
 install_cmd=(
-    ${remote_sudo} nix run github:nix-community/nixos-anywhere
+    ${remote_sudo} nix run -- github:nix-community/nixos-anywhere
     --flake "${remote_flake}/${flake_path}#${output}"
     --target-host "${ssh_user}@127.0.0.1"
     --phases disko,install
