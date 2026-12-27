@@ -17,5 +17,5 @@
 
 {
   services.hydra.hydraURL = "https://hydra.angelic.cloud";
-  services.hydra.notificationSender = "hydraangelic.cloud";
+  services.hydra.notificationSender = "hydra@angelic.cloud";
 }
