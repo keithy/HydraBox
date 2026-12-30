@@ -114,6 +114,29 @@
         # The hostname the tunnel answers on — the ingress rule.
         Hostname = "hydra.angelic.cloud";
 
+        # The hostname the tunnel answers on for ssh.
+        #
+        # A second name for the same box, and the tunnel carries it to
+        # the box's sshd. It is a name of its own and not a path on
+        # the first one, because Cloudflare routes a tunnel by
+        # hostname: the ingress rules are matched against the name the
+        # request arrived with.
+        #
+        # ## It is one label deep, and that is not a choice
+        #
+        # The zone's certificate covers "*.angelic.cloud" and
+        # "angelic.cloud" — and a wildcard covers ONE label. So
+        # "ssh.angelic.cloud" has a certificate and
+        # "ssh.hydra.angelic.cloud" does not, and the edge answers
+        # the second with a TLS handshake failure:
+        #
+        #   tls: handshake failure
+        #
+        # The failure is at the edge, before any request reaches the
+        # tunnel, so it looks like the tunnel is broken. It is not —
+        # it is the certificate's depth.
+        SshHostname = "ssh.angelic.cloud";
+
         # The tunnel's name. It is the module's name for the tunnel,
         # and it is part of the unit's name — the module makes a unit
         # called cloudflared-tunnel-<name> for each tunnel it is told

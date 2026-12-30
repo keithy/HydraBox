@@ -118,5 +118,56 @@ meta = new Dynamic {
     nixosOutput = "hydra-cloudflared"
 
     hydraURL = "https://hydra.angelic.cloud"
-    hydraNotificationSender = "hydra@angelic.cloud"
+    // The address the notification emails come from.
+    //
+    // It is the From: field, and it has to be an address the relay
+    // will accept — see hydraSendmailFrom below, which is the same
+    // address, because Hydra puts this one in the message and msmtp
+    // puts that one in the envelope.
+    hydraNotificationSender = "infra@angelic.com"
+
+    // The mail relay, and the account it authenticates as.
+    //
+    // These are the box's facts and they are in the model like the
+    // others — but they are not secret. The password is, and it is not
+    // here: it is in the estate's secrets file, and it reaches the box
+    // in the tree.
+    //
+    // The relay accepts only the addresses its account owns or has as
+    // an alias, and a From: it does not know is refused:
+    //
+    //   550 Requested action not taken: mailbox unavailable
+    //   Sender address is not allowed.
+    //
+    // So the From: is the account, or an alias of it. This account
+    // owns two: its own address, and infra@angelic.com. It cannot
+    // send as hydra@angelic.cloud — mail.com's aliases are for
+    // receiving, not for sending — so the role address is what the
+    // notifications come from.
+    //
+    // And the From: is the same address as hydraNotificationSender
+    // above. Hydra puts that value in the message and msmtp puts this
+    // one in the envelope, and where they disagree one silently wins.
+    hydraSendmailHost = "smtp.mail.com"
+    hydraSendmailUser = "keithy@consultant.com"
+    hydraSendmailFrom = "infra@angelic.com"
+
+    // The tool that owns this box.
+    //
+    // A box is not self-contained: it says what it is, and the tool
+    // that works on it says how. This is the tool's path, relative to
+    // the box — so "../../hb" is the hb two levels up, which is where
+    // the box's tree keeps it.
+    //
+    // The same shape as the estate's own routing. A realm box
+    // imports "../../_bashaform/..." and the realm root carries
+    // _bashaform as a symlink into the estate's shared code, so the
+    // box never names a provider's path directly. This is the same
+    // idea for the tool that manages the box: the box names a fixed
+    // name, and the tree decides what that name resolves to.
+    //
+    // So a box that moves to another tree — into the realm, say —
+    // carries its meaning with it. The path is the same; what it
+    // points at is the tree's choice.
+    hydrabox = "../../hb"
 }

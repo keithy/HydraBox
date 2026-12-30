@@ -26,6 +26,7 @@ nim = "latest"
 # environment, so the library is not installed on this machine and
 # the plaintext never reaches anything but the hashing.
 uv = "latest"
+cloudflared = "latest"
 
 
 # The Cloudflare tunnel that publishes this box.

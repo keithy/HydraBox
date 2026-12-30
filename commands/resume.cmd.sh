@@ -54,6 +54,19 @@ done
 host="${want:-$default_host}"
 box_dir="${boxes_dir}/${host}"
 
+# The box's directory is absolute.
+#
+# The paths built from it are read by the tools, and mise resolves a
+# relative path against MISE_CD — not against the working directory the
+# tool was given. So a relative path here is a path that is looked for
+# in the wrong place, and the command it fails in says nothing,
+# because the failure is swallowed.
+#
+# The estate's own host-select makes the path absolute for the same
+# reason: "A relative path that ends in a dotfile trips the mise shim
+# for jq". Here it is not only dotfiles — it is every relative path.
+[[ "$box_dir" != /* ]] && box_dir="$PWD/$box_dir"
+
 if [[ ! -d "$box_dir" ]]; then
     echo "error: no such box: $host" >&2
     echo "  the boxes are in $boxes_dir" >&2

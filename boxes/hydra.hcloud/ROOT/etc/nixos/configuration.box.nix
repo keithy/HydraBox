@@ -89,6 +89,61 @@
   ];
   services.openssh.settings.PermitRootLogin = "yes";
 
+  # --- a second sshd, for debugging -------------------------------------
+  #
+  # A build host is disposable and its ssh is the only way into it, so
+  # when the ssh refuses the key there is nothing to fall back on.
+  # And the refusal is invisible from outside: ssh says "Permission
+  # denied" and says nothing about why.
+  #
+  # So there is a second sshd, on a port of its own, with a
+  # configuration of its own — not the one NixOS generates, which is
+  # the thing that may be broken. It logs at DEBUG3, which says what
+  # it thinks of the key: the file it looked in, the key it found,
+  # and the reason it refused.
+  #
+  # It is for debugging, and it is not for anything else. It is on a
+  # port of its own because the point is to be independent of the
+  # daemon that is being debugged — if the main sshd's configuration
+  # is wrong, this one is not.
+  #
+  # It shares the host key with the main sshd, so a key that works on
+  # one works on the other, and the known_hosts entry is the same.
+  #
+  # ## UsePAM is not optional
+  #
+  # Root's shadow entry is "!" — the account is locked, which is
+  # NixOS's default and is not a mistake. OpenSSH refuses a locked
+  # account before it reads a single key, and the refusal says
+  # "invalid user root" rather than anything about a key. So without
+  # PAM the daemon refuses every key with no explanation, and the
+  # cause looks like a broken key rather than a locked account.
+  #
+  # With PAM, the account check is PAM's, and PAM honours
+  # PermitRootLogin. The main sshd has UsePAM yes; this one must too,
+  # or it will refuse the very key it exists to diagnose.
+  networking.firewall.allowedTCPPorts = [ 2222 ];
+
+  environment.etc."ssh/sshd_config_debug".text = ''
+    Port 2222
+    HostKey /etc/ssh/ssh_host_ed25519_key
+    LogLevel DEBUG3
+    PidFile /run/sshd-debug.pid
+    PermitRootLogin yes
+    UsePAM yes
+    AuthorizedKeysFile /etc/ssh/authorized_keys.d/%u
+  '';
+
+  systemd.services.sshd-debug = {
+    description = "SSH Debug Daemon";
+    wantedBy = [ "multi-user.target" ];
+    after = [ "network.target" ];
+    serviceConfig = {
+      ExecStart = "${pkgs.openssh}/bin/sshd -D -e -f /etc/ssh/sshd_config_debug";
+      Restart = "on-failure";
+    };
+  };
+
   # Zram — compressed swap in RAM.
   #
   # The estate's boxes have it in their ply, and it is the same

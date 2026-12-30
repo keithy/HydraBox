@@ -11,7 +11,16 @@
 #
 # They were tracked once and are not any more. They are untracked, not
 # deleted — they are on disk, and they are working notes.
-PLAN*.md
+#
+# The root only. The engineering folder's plans are a different thing:
+# they are the record of the work — what was attempted, what was
+# decided, and why — and that is worth keeping, because it is the only
+# record of the reasoning behind the code. So they are tracked, and the
+# rule stops at the root.
+#
+# The leading slash is what stops it: a bare name matches at any depth,
+# and the engineering folder's plans are named the same on purpose.
+/PLAN*.md
 
 # Build outputs
 _out/
@@ -93,15 +102,14 @@ cloudflare-tool/commands/reverse-proxy
 
 # The cooked tree.
 #
-# The tunnel's credentials and the Hydra layer's parameters are
-# templates, and the cook step renders them — the credentials from the
-# environment, the parameters from the box's model. The rendered files
-# are build artefacts.
+# The tunnel's credentials, the mail password and the Hydra layer's
+# parameters are templates, and the cook step renders them — the
+# credentials and the password from the environment, the parameters
+# from the box's model. The rendered files are build artefacts.
 #
-# The credentials hold a secret, so they must never be committed. The
-# parameters hold this machine's own facts, which are in the model,
-# where they are tracked.
-boxes/hydra.hcloud/ROOT/etc/cloudflared/hydra.json
-boxes/hydra.aws/ROOT/etc/cloudflared/hydra.json
-boxes/hydra.hcloud/ROOT/etc/nixos/hydra-params.nix
-boxes/hydra.aws/ROOT/etc/nixos/hydra-params.nix
+# The credentials and the password hold secrets, so they must never be
+# committed. The parameters hold this machine's own facts, which are in
+# the model, where they are tracked.
+hydra.json
+hydra-params.nix
+msmtp-password.txt

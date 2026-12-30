@@ -45,7 +45,17 @@ $METADATAONLY && return
 # shellcheck source=../remote-tool/lib/cook.sh
 source "${HYDRABOX_LIB:-${g_dir}/remote-tool/lib}/cook.sh"
 
-boxes_dir="${g_dir}/boxes"
+# The box-model library — find_box_json and refresh_box_json.
+#
+# The box is found by walking up from the current directory, so a box
+# is worked on from its own directory and from anywhere beneath it.
+if [[ -r "${PICKLELIB:-}" ]]; then
+    # shellcheck source=/dev/null
+    source "${PICKLELIB}"
+fi
+
+boxes_dir="${HYDRABOX_BOXES:-${g_dir}/boxes}"
+boxes_dir="${boxes_dir/#\~/$HOME}"
 
 want=""
 show=false
@@ -63,13 +73,46 @@ while [[ $# -gt 0 ]]; do
 done
 
 host="${want:-${HB_HOST:-hydra.hcloud}}"
-box_dir="${boxes_dir}/${host}"
 
-if [[ ! -d "$box_dir" ]]; then
-    echo "error: no such box: $host" >&2
-    echo "  the boxes are in $boxes_dir" >&2
-    exit 1
+# The box is found by walking up from the current directory — the
+# estate's own find_box_json — so a box is worked on from its own
+# directory, and from anywhere beneath it.
+#
+# A box named on the command line wins over that, because naming one
+# is asking for it. The default name is only a fallback: it is what
+# the catalogue is asked for when the current directory is not a box.
+if [[ -n "$want" ]]; then
+    box_dir="${boxes_dir}/${host}"
+    if [[ ! -f "${box_dir}/box.pkl" ]]; then
+        echo "error: no such box: $host" >&2
+        echo "  the boxes are in $boxes_dir" >&2
+        echo "  available: $(cd "$boxes_dir" && ls -d */ 2>/dev/null | tr -d '/' | tr '\n' ' ')" >&2
+        exit 1
+    fi
+elif box_json="$(QUIET=true find_box_json)" 2>/dev/null; then
+    box_dir="$(dirname "$box_json")"
+else
+    box_dir="${boxes_dir}/${host}"
+    if [[ ! -f "${box_dir}/box.pkl" ]]; then
+        echo "error: no box here, and no such box: $host" >&2
+        echo "  looked in the current directory, and in $boxes_dir" >&2
+        echo "  available: $(cd "$boxes_dir" && ls -d */ 2>/dev/null | tr -d '/' | tr '\n' ' ')" >&2
+        exit 1
+    fi
 fi
+
+# The box's directory is absolute.
+#
+# The paths built from it are read by the tools, and mise resolves a
+# relative path against MISE_CD — not against the working directory the
+# tool was given. So a relative path here is a path that is looked for
+# in the wrong place, and the command it fails in says nothing,
+# because the failure is swallowed.
+#
+# The estate's own host-select makes the path absolute for the same
+# reason: "A relative path that ends in a dotfile trips the mise shim
+# for jq". Here it is not only dotfiles — it is every relative path.
+[[ "$box_dir" != /* ]] && box_dir="$PWD/$box_dir"
 
 tree="$(hydrabox_cook_tree "$box_dir")"
 

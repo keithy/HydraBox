@@ -50,4 +50,29 @@
   #
   # It is the From: field, and it has to be an address.
   services.hydra.notificationSender = "<%% jq -r '.meta.hydraNotificationSender // ""' .box.json %>";
+
+  # The mail relay, and the account it authenticates as.
+  #
+  # These are the box's facts, and they are in the model like the
+  # others — but they are not secret. The password is, and it is not
+  # here: it is in the estate's secrets file, and it reaches the box
+  # in the tree.
+  #
+  # They are exposed as an attribute set because the layer above
+  # imports this file and needs them — the msmtp account is not a
+  # Hydra option, it is msmtp's.
+  hydraParams = {
+    sendmailHost = "<%% jq -r '.meta.hydraSendmailHost // ""' .box.json %>";
+    sendmailUser = "<%% jq -r '.meta.hydraSendmailUser // ""' .box.json %>";
+
+    # The address the mail is sent from.
+    #
+    # It defaults to the account, because the relay accepts only the
+    # addresses its account owns or has as an alias — and a From: it
+    # does not know is refused:
+    #
+    #   550 Requested action not taken: mailbox unavailable
+    #   Sender address is not allowed.
+    sendmailFrom = "<%% jq -r '.meta.hydraSendmailFrom // .meta.hydraSendmailUser // ""' .box.json %>";
+  };
 }

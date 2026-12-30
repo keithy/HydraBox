@@ -47,6 +47,21 @@ $METADATAONLY && return
 source "${HYDRABOX_LIB:-${g_dir}/remote-tool/lib}/host.sh"
 # shellcheck source=../remote-tool/lib/cook.sh
 source "${HYDRABOX_LIB:-${g_dir}/remote-tool/lib}/cook.sh"
+# The ssh options — the keepalive and the timeouts.
+#
+# The rebuild is the longest quiet thing this tool does: it fetches a
+# closure and builds a system without saying anything for minutes at a
+# stretch. Without a keepalive, ssh does not notice that the
+# connection has gone away, and the rebuild is killed half-way through
+# activating the new system — which leaves the box with a half-written
+# /etc and no boot entry for the new configuration.
+#
+# The library says the same thing about the install, and the install
+# works because it goes through "hb remote exec", which uses these
+# options. This command used a bare ssh, and it broke the box.
+#
+# shellcheck source=../remote-tool/lib/ssh.sh
+source "${HYDRABOX_LIB:-${g_dir}/remote-tool/lib}/ssh.sh"
 
 boxes_dir="${g_dir}/boxes"
 
@@ -67,6 +82,19 @@ done
 
 host="${want:-${HB_HOST:-hydra.hcloud}}"
 box_dir="${boxes_dir}/${host}"
+
+# The box's directory is absolute.
+#
+# The paths built from it are read by the tools, and mise resolves a
+# relative path against MISE_CD — not against the working directory the
+# tool was given. So a relative path here is a path that is looked for
+# in the wrong place, and the command it fails in says nothing,
+# because the failure is swallowed.
+#
+# The estate's own host-select makes the path absolute for the same
+# reason: "A relative path that ends in a dotfile trips the mise shim
+# for jq". Here it is not only dotfiles — it is every relative path.
+[[ "$box_dir" != /* ]] && box_dir="$PWD/$box_dir"
 
 if [[ ! -d "$box_dir" ]]; then
     echo "error: no such box: $host" >&2
@@ -154,9 +182,14 @@ tar -C "$cook_dir" -cf - . 2>/dev/null | gzip > "${cook_dir}.tar.gz"
 echo
 echo "── 2. the box ─────────────────────────────────────────────"
 
-if ! scp -q -i "$key" \
-        -o StrictHostKeyChecking=no \
-        -o UserKnownHostsFile=/dev/null \
+# The ssh options, from the library: the keepalive and the timeouts.
+#
+# The rebuild below is the long quiet one, and it is the one that
+# matters. The others are quick.
+ssh_options=()
+remote_ssh_options ssh_options "$key" || exit 1
+
+if ! scp -q "${ssh_options[@]}" \
         "${cook_dir}.tar.gz" "root@${address}:/root/hydrabox-update.tar.gz"; then
     echo "error: could not copy the tree to the box" >&2
     exit 1
@@ -171,9 +204,7 @@ rm -f "${cook_dir}.tar.gz"
 #
 # Only the configuration is replaced, because the rest of the tree is
 # the box's, and the box owns it now.
-ssh -q -i "$key" \
-    -o StrictHostKeyChecking=no \
-    -o UserKnownHostsFile=/dev/null \
+ssh -q "${ssh_options[@]}" \
     "root@${address}" "
         set -e
         rm -rf /$box_config
@@ -194,25 +225,86 @@ echo "── 3. the rebuild ─────────────────�
 # is a local flake, so no network is needed for the inputs once they
 # are in the store — and the store is what the snapshot keeps.
 #
+# ## It is detached, and it has to be
+#
+# A rebuild is quiet for minutes at a stretch: it fetches a closure
+# and builds a system without saying anything. The ssh that starts it
+# will not last that long — the connection is dropped, ssh gives up,
+# and the rebuild dies with it.
+#
+# And a rebuild that dies mid-activation is the worst outcome there
+# is. The activation has already regenerated /etc, so the box is left
+# with a half-written configuration, no boot entry for the new system,
+# and every service failing with "Permission denied". The log stops
+# mid-fetch with no error anywhere.
+#
+# So the rebuild is detached with setsid, which puts it in a new
+# session with no controlling terminal: the ssh dies, and the rebuild
+# does not. The exit status is written to a file, because that is the
+# only thing that survives to write it, and the wait is by that file.
+#
+# This is the conversion's pattern — the install has the same shape
+# and the same hazard, and it is detached the same way.
+#
 # The output goes to a file rather than to a pipe: a pipe loses the
 # exit status, and a failed rebuild that looks like a successful one
 # is the worst outcome.
 rebuild_log="/root/hydrabox-rebuild.log"
+rebuild_rc_file="/root/hydrabox-rebuild.rc"
+rebuild_timeout="${HYDRABOX_REBUILD_TIMEOUT:-1800}"
 
-ssh -q -i "$key" \
-    -o StrictHostKeyChecking=no \
-    -o UserKnownHostsFile=/dev/null \
+ssh -q "${ssh_options[@]}" \
     "root@${address}" "
-        nixos-rebuild switch --flake /${box_config}#${output} > ${rebuild_log} 2>&1
+        set -e
+        rm -f ${rebuild_log} ${rebuild_rc_file}
+        cat > /root/hydrabox-rebuild.sh <<REBUILDER
+#!/bin/sh
+nixos-rebuild switch --flake /${box_config}#${output} > ${rebuild_log} 2>&1
+echo \$? > ${rebuild_rc_file}
+REBUILDER
+        chmod +x /root/hydrabox-rebuild.sh
+        setsid /root/hydrabox-rebuild.sh >/dev/null 2>&1 < /dev/null &
     " >/dev/null 2>&1
-rebuild_rc=$?
 
-ssh -q -i "$key" \
-    -o StrictHostKeyChecking=no \
-    -o UserKnownHostsFile=/dev/null \
-    "root@${address}" "tail -20 ${rebuild_log}" 2>/dev/null | tail -20
+# And then wait for it, by the exit status file.
+#
+# The wait has a time, because a box left running is a bill that keeps
+# arriving. If the rebuild has not finished by then, it is said so
+# and the box is left alone.
+echo "  rebuilding (this takes a while — the closure is fetched and the system built)"
 
-if [[ $rebuild_rc -ne 0 ]]; then
+waited=0
+rebuild_rc=""
+while [[ $waited -lt $rebuild_timeout ]]; do
+    # The ssh is allowed to fail.
+    #
+    # The box is being rebuilt under it, and the activation restarts
+    # sshd — so the connection fails while that happens, and the ssh
+    # that starts the rebuild is gone. The framework runs with
+    # "set -euo pipefail", and a failing ssh inside a command
+    # substitution aborts the whole script. That is what it did: the
+    # update stopped at the rebuild and said nothing more.
+    #
+    # So the failure is expected, and it is swallowed here. What is
+    # being waited for is the file, not the connection.
+    rebuild_rc="$(ssh -q "${ssh_options[@]}" \
+        "root@${address}" "cat ${rebuild_rc_file} 2>/dev/null" 2>/dev/null | tr -d '[:space:]' || true)"
+    [[ -n "$rebuild_rc" ]] && break
+    sleep 10
+    waited=$(( waited + 10 ))
+done
+
+if [[ -z "$rebuild_rc" ]]; then
+    rebuild_rc=1
+    echo
+    echo "error: the rebuild did not finish in $(( rebuild_timeout / 60 )) minutes" >&2
+    echo "  it may still be running: ssh in and look at ${rebuild_log}" >&2
+fi
+
+ssh -q "${ssh_options[@]}" \
+    "root@${address}" "tail -20 ${rebuild_log}" 2>/dev/null | tail -20 || true
+
+if [[ "$rebuild_rc" != "0" ]]; then
     echo
     echo "error: the rebuild failed" >&2
     echo "  the box is still running the old configuration" >&2
@@ -229,9 +321,7 @@ if [[ "$reboot" == true ]]; then
     echo "── 4. the reboot ──────────────────────────────────────────"
 
     # The connection dies as the box goes down, which is expected.
-    ssh -q -i "$key" \
-        -o StrictHostKeyChecking=no \
-        -o UserKnownHostsFile=/dev/null \
+    ssh -q "${ssh_options[@]}" \
         "root@${address}" "sync; (sleep 2 && reboot) >/dev/null 2>&1 &" >/dev/null 2>&1 || true
 
     echo "  rebooting"

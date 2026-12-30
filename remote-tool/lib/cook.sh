@@ -81,9 +81,97 @@ hydrabox_cook_render ()
         find . -name "*${infix}*" -not -path "*/.git/*" -exec bash -c '
             src="$1"
             infix="$2"
-            source <(bash-tpl "$src") > "${src/$infix/.}"
+            out="${src/${infix}/.}"
+            err_file="$(mktemp)"
+            # The render is checked, and a template that could not be
+            # rendered is an error.
+            #
+            # A template reads the model with a command substitution,
+            # and a command that fails inside one does not fail the
+            # substitution — it yields an empty string, and the file
+            # is written with an empty value where the model had a
+            # real one. The render would report success and the box
+            # would carry a blank where a fact belongs.
+            #
+            # The failing command says so on stderr, and the stderr is
+            # where the source reads it: bash-tpl emits the template
+            # text with the substitution still unevaluated, so it is
+            # the sourcing shell that runs the command, and it is the
+            # sourcing shell stderr that carries the complaint.
+            #
+            # And the rendered file is checked for being there and not
+            # empty — a template that renders to nothing is a template
+            # that did not render.
+            #
+            # The mode is set from the first line of the template, if it
+            # declares one.
+            #
+            # A rendered file is created by a redirection, and a
+            # redirection creates it 0644 — world readable. That is
+            # right for a configuration file and wrong for a secret,
+            # and the tree is copied to the box with its modes intact
+            # (the conversion tars it with tar -p), so the mode here is
+            # the mode on the box.
+            #
+            # So a secret template declares its mode, in a comment on
+            # its first line:
+            #
+            #   #! mode: 0640
+            #
+            # and the cook applies it. Nothing else changes: the file
+            # is the same file, with the mode it should have had.
+            #
+            # The mode is declared in the template with a bash-tpl
+            # comment, so it never reaches the output:
+            #
+            #   %#! mode: 0640
+            #
+            # and the cook reads it from the template and applies it.
+            #
+            # The comment is a bash-tpl one, and not a plain one, for
+            # the same reason the password template uses them: a plain
+            # comment is part of the generated script and is printed.
+            #
+            # A template whose content is read as it stands — a
+            # password, say — must not carry its documentation into the
+            # output. The passwordeval of msmtp sets the password to
+            # the output of the command it names, so every byte of that
+            # output is the credential, and a comment above the
+            # password would be sent as part of it.
+            mode=""
+            line="$(head -n 1 "$src")"
+            case "$line" in
+                "%#! mode: "*) mode="${line#\%#! mode: }" ;;
+                "#! mode: "*) mode="${line#\#! mode: }" ;;
+            esac
+            source <(bash-tpl "$src") > "$out" 2>"$err_file"
+            err="$(cat "$err_file")"
+            rm -f "$err_file"
+            if [[ -n "$mode" ]]; then
+                chmod "$mode" "$out"
+            fi
+            if [[ -n "$err" ]]; then
+                printf "%s\n" "$err" >&2
+                printf "bash-tpl: error: %s did not render\n" "$src" >&2
+                touch .cook-failed
+                exit 1
+            fi
+            if [[ ! -s "$out" ]]; then
+                printf "bash-tpl: error: %s rendered empty\n" "$src" >&2
+                touch .cook-failed
+                exit 1
+            fi
         ' _ {} "$infix" \;
     ) || rc=$?
+
+    # find -exec does not fail when the command fails, so a failed
+    # render is marked in the tree and noticed here. The marker is
+    # removed either way — it is the tree's, and the tree goes onto
+    # the box.
+    if [[ -f "${tree}/.cook-failed" ]]; then
+        rm -f "${tree}/.cook-failed"
+        rc=1
+    fi
 
     rm -f "$tree/.box.json"
 

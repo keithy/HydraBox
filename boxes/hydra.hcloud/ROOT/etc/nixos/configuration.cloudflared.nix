@@ -62,6 +62,7 @@ let
   details = tunnelDetails;
 
   hostname = details.Hostname;
+  sshHostname = details.SshHostname;
   tunnelName = details.TunnelName;
 
   # The secret's length, and nothing else of it.
@@ -145,6 +146,23 @@ in
       # loopback — the tunnel is the only thing that can reach it, and
       # the box's own port is not open to the world.
       ingress.${hostname} = "http://127.0.0.1:3000";
+
+      # And ssh, on a name of its own.
+      #
+      # The service is "ssh://", and that is not a scheme Cloudflare
+      # invented for this: cloudflared reads it as a TCP service and
+      # adds the port 22 itself. The traffic is carried over a
+      # websocket, which is what the client speaks —
+      # "cloudflared access ssh --hostname <name>" connects to the
+      # edge over https and the tunnel carries the ssh to the box.
+      #
+      # The target is the loopback, like the web interface's. The
+      # box's sshd listens on 22 and the tunnel reaches it from
+      # inside, so this rule does not need a port open to the world.
+      #
+      # The rule comes after the web one, and the order matters: the
+      # ingress is matched in order, and the catch-all is last.
+      ingress.${sshHostname} = "ssh://localhost:22";
 
       # And what happens when nothing matches. Nothing.
       default = "http_status:404";

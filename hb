@@ -52,12 +52,6 @@ shopt -s nullglob # make sure globs are empty arrays if nothing is found
 set -o allexport
 NL=$'\n' # useful
 
-# The original arguments, before anything consumes them. The
-# toolchain re-run below needs them: it execs this script again with
-# the same arguments, and by that point "$@" has been shifted through
-# by the option parser.
-HYDRABOX_ARGV=("$@")
-
 ##############################################################
 # Traditionally every script calls this function
 #
@@ -1262,38 +1256,6 @@ function g_option--list-all () { g_listAllSubCmds; }
 me "${BASH_SOURCE}" # tradition
 
 g_readConfig_TopLevel "$my_path" && g_readConfig "$my_path"
-
-##############################################################
-# THE TOOLCHAIN
-#
-# bb uses tools that mise installs — jq, mutagen, the provider CLIs —
-# and mise puts them on the PATH as shims. A shim resolves which
-# version to run from mise's environment, and it fails without it:
-# "No version is set for shim: jq".
-#
-# That environment is mise's to give, and bb is not run by mise. So
-# bb re-runs itself under it: `mise exec` with HydraBox's own mise
-# config, so that the tools resolve and the credentials — which come
-# from the estate's SOPS-encrypted secrets, followed by that config —
-# are in the environment.
-#
-# The re-run is guarded, so it happens exactly once. The guard is an
-# environment variable, because it has to survive into the second run
-# and be visible only there.
-#
-# MISE_CONFIG_FILE is what makes this work from any directory: it
-# replaces the whole config hierarchy with HydraBox's own file, so
-# the project's mise config does not decide which jq runs. This is
-# HydraBox's toolchain, not the project's — the project brings its
-# own tools in its own mise config, and those are the project's
-# business.
-if [[ -z "${HYDRABOX_TOOLCHAIN:-}" ]] && command -v mise &>/dev/null; then
-    if [[ -f "${g_dir}/mise/config.toml" ]]; then
-        export HYDRABOX_TOOLCHAIN=1
-        export MISE_CONFIG_FILE="${MISE_CONFIG_FILE:-${g_dir}/mise/config.toml}"
-        exec mise exec -- "$my_path" "${HYDRABOX_ARGV[@]}"
-    fi
-fi
 
 function g_handleAutocomplete ()
 {
