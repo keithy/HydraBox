@@ -54,7 +54,7 @@ if [[ -r "${PICKLELIB:-}" ]]; then
     source "${PICKLELIB}"
 fi
 
-boxes_dir="${HYDRABOX_BOXES:-${g_dir}/boxes}"
+boxes_dir="${HYDRABOX_BOXES:-${g_dir}/hydrabox-examples}"
 boxes_dir="${boxes_dir/#\~/$HOME}"
 
 want=""

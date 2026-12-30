@@ -63,13 +63,14 @@ ssh-keygen -t ed25519 -f ~/.ssh/hydrabox-key.pem -N "" -C hydrabox-key
 hcloud ssh-key create --name hydrabox-key --public-key "$(cat ~/.ssh/hydrabox-key.pem.pub)"
 ```
 
-**Then give it a box.** `boxes/hydra.hcloud` is a Hetzner cx43 in
-Nuremberg, and `boxes/hydra.aws` is the same size on AWS. Each is a
-*model* — the shape, the size, where it sits, and the key it is
-reached with. Copy the one for your cloud and change it:
+**Then give it a box.** The examples in `hydrabox-examples/` are box
+models — the shape, the size, where it sits, and the key it is reached
+with. `hydrabox-examples/hydra.hcloud` is a Hetzner cx43 in Nuremberg,
+and `hydrabox-examples/hydra.aws` is the same size on AWS. Copy the
+one for your cloud and change it:
 
 ```bash
-cd boxes
+cd hydrabox-examples
 cp -R hydra.hcloud mybox.hcloud
 cd mybox.hcloud
 ```
@@ -215,7 +216,7 @@ named box, not a throwaway: the estate's naming, the name and the
 family.
 
 ```
-cd boxes/hydra.hcloud
+cd hydrabox-examples/hydra.hcloud
 hb rent --confirm
 hb convert --confirm
 hb build --confirm
@@ -224,7 +225,7 @@ hb build --confirm
 **The family is the cloud** — `hcloud` for Hetzner, `aws` for AWS:
 
 ```
-cd boxes/hydra.aws
+cd hydrabox-examples/hydra.aws
 hb rent --confirm
 hb convert --confirm
 hb build --confirm

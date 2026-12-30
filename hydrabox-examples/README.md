@@ -1,9 +1,14 @@
-# The boxes
+# The examples
 
-Each directory here is a **box** — the same `box.pkl` model bashaform
-uses for every box in the estate. `bf <provider> launch` reads one and
-creates the server; HydraBox does not know anything about Hetzner or
-AWS beyond what bashaform already knows.
+Each directory here is an **example** of a box — the same `box.pkl`
+model bashaform uses for every box in the estate. `bf <provider>
+launch` reads one and creates the server; HydraBox does not know
+anything about Hetzner or AWS beyond what bashaform already knows.
+
+They are examples and not the boxes a customer would write. A
+customer brings their own model, and copies one of these to start
+from; the name of the directory says which is which, so that nobody
+mistakes a demonstration for a thing they are meant to keep.
 
 The naming is `<name>.<family>`, the estate's own:
 
@@ -138,7 +143,7 @@ checkout, branch switch and re-clone unchanged.
 **When you change `box.pkl`, regenerate it:**
 
 ```bash
-cd boxes/hydra.hcloud && bf hetzner box
+cd hydrabox-examples/hydra.hcloud && bf hetzner box
 ```
 
 Both commands rewrite `.box.json` in place. The regeneration is
@@ -194,7 +199,7 @@ IP locally — it reads it from the API on demand. The local record is
 the box's ssh config, and `bf update-ip` writes the address into it:
 
 ```bash
-cd boxes/hydra.hcloud && bf update-ip
+cd hydrabox-examples/hydra.hcloud && bf update-ip
 ```
 
 That rewrites the `HostName` line of every `*.ssh_config` in the box

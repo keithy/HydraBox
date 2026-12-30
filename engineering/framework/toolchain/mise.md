@@ -2,113 +2,38 @@
 
 **Status: the framework, as HydraBox uses it.**
 
-mise is the toolchain manager. This is what it is doing for HydraBox,
-and the one problem it creates.
+HydraBox is a tool, mise is the toolchain manager, used within a `picklebox` network-infrastructure model, read: './engineering/framework/picklebox'
 
 ## What mise is doing here
 
 HydraBox needs a set of tools, and they are declared in
 `mise/config.toml`:
+ 
+## Using tools via MISE_CD
 
-```toml
-[tools]
-pkl = "latest"       # the box model — `pkl eval` makes box.pkl into JSON
-hcloud = "latest"    # the provider CLI
-awscli = "latest"
-oci = "latest"
-mutagen = "latest"   # the sync
-"github:TekWizely/bash-tpl" = "latest"   # the template renderer
-jq = "latest"
-nim = "latest"       # the Cloudflare client
-uv = "latest"        # the argon2 hashing
-```
+`mise` relies upon the CWD to invoke tools via shims, however, HydraBox/hb runs in the context of a box-model folder within a `~/realm/client/category/box` hierarchy.
 
-**This is HydraBox's toolchain, not the project's.** A project that
-borrows HydraBox brings its own tools in its own mise config, and
-layers them over this.
-
-## The shim problem
-
-**mise installs tools as shims**, and a shim resolves which version to
-run from mise's environment. Run `jq` from a directory mise does not
-know about, and it says:
-
-```
-No version is set for shim: jq
-```
-
-**And it fails silently**, because the commands that call `jq` redirect
-its stderr. The failure looks like a missing value rather than a
-missing tool.
-
-This is not hypothetical. `hb` is run from a *project* directory, and
-mise reads the *project's* config there — so the project's mise config,
-not HydraBox's, decides which `jq` runs. That is wrong: the project's
-tools are the project's business.
-
-## The fix: `mise exec`
-
-**`hb` is run under mise.**
+To bridge the gap **`hb` names the directory mise should read from.** `hb.conf` exports
+MISE_CD. In the context of hb (the groan framework script renamed - hb), `g_dir` is the installation root.
 
 ```bash
-mise exec -- hb cook
+export MISE_CD="${MISE_CD:-${g_dir}}"
 ```
 
-That is the whole of it, and two things fall out of it:
+`MISE_CD` changes mise's notion of the *current directory*, so the
+whole normal hierarchy applies — HydraBox's `mise/config.toml`, its
+`mise/config.local.toml`, and the estate's secrets file beside it:
 
-| | |
-| --- | --- |
-| **the tools resolve** | mise puts the versions the config names on the PATH — jq and pkl are the ones this project declares |
-| **the credentials arrive** | mise applies its environment to the child, so the secrets file's values are in the environment — which is where the templates read them from |
-
-The second is not a nicety. A template reads the tunnel's hostname and
-its secret's length from the environment, and without mise's environment
-those are empty and the rendered configuration is **blank where a fact
-belongs**.
-
-## Why not `MISE_CD`
-
-`MISE_CD` names the directory mise should read from. It was tried here,
-and it does not work — for two reasons, and **both are silent**.
-
-**It changes the working directory.** mise `chdir`s into `MISE_CD`
-before it runs a tool, so a tool that reads a relative path resolves it
-against `MISE_CD` rather than against the directory it was given.
-
-The cook's templates read `.box.json` relatively, so they looked for it
-in the wrong place:
-
-```
-jq: error: Could not open file .box.json: No such file or directory
-```
-
-And nothing said so — the command that failed had its stderr
-redirected, so the render reported success and wrote the file with an
-empty value where the model had a real one.
-
-**It does not carry the credentials.** `MISE_CD` changes where the
-configuration is *read from*, not what the environment *is*. The values
-reach a program mise runs; they do not reach `hb`.
-
-## The estate's way
-
-The estate does it the simple way: **a mise config in the tree that
-declares the tools**, found by walking up from the working directory.
-
-```
+```bash
 $ mise config ls | grep -E "HydraBox|secrets"
 ~/code/HydraBox/mise/config.toml             pkl, hcloud, awscli, oci, mutagen, ...
 ~/code/HydraBox/mise/config.local.toml       (none)
 ~/realm/home.lab/secrets/angelbox.sops.json  (none)
 ```
 
-A box directory is inside the tree, so mise finds it by walking up — the
-same way `find_box_json` finds the box. The tools resolve with no
-environment variable at all, and the secrets come along beside.
-
-**A box is the unit of work.** There is no project directory, so the
-working directory is inside the HydraBox tree, and the tree's own config
-is the one mise reads.
+This brings in both the tools **and** the credentials.
+`MISE_CD` **adds to** the configuation hierarchy instead of replacing it, so the
+secrets come with it. And the true CWD the individual box model could provide local overrides.
 
 ## The secrets and the binaries
 
@@ -121,20 +46,25 @@ api=[cfat_g3D] zone=[angelic.cloud]
 ```
 
 But the **Nim client is a separate process**, and it reads the
-environment *it* was given — which is `hb`'s environment, since the
-shim `exec`s it. And `hb`'s environment is mise's, because `hb` is run
-under `mise exec`.
-
-So the shims do not need their own `mise exec`. The `--` separator was
-needed only because the shim ran `mise exec` itself, and that was a
-workaround for `hb` not being under mise at all.
-
-All four shims — `dns-list`, `dns-set`, `reverse-proxy` and `tunnel` —
-run their binary directly:
+environment *it* was given. So each of the cloudflare-tool's shims runs
+its binary under `mise exec`:
 
 ```bash
-exec "${CLOUDFLARE_TOOL}"
+mise exec -- "${CLOUDFLARE_TOOL}"
 ```
+
+The `--` separator is required: `mise exec` takes the command after
+`--`, and without it the binary's own arguments are parsed as mise's.
+
+Without the `mise exec`, the binary gets nothing:
+
+```bash
+$ hb cloudflare tunnel --list
+error: CLOUDFLARE__API_KEY is not set — it comes from the estate's secrets file
+```
+
+All four shims do it — `dns-list`, `dns-set`, `reverse-proxy` and
+`tunnel`.
 
 ### `mise exec` replaces the environment
 

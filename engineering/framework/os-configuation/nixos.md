@@ -233,7 +233,7 @@ it were read as expressions — and `options` is not a variable.
 
 ## Where to read next
 
-1. `boxes/hydra.hcloud/ROOT/etc/nixos/` — the layers themselves.
+1. `hydrabox-examples/hydra.hcloud/ROOT/etc/nixos/` — the layers themselves.
 2. `nixos/modules/` in nixpkgs — `services/continuous-integration/hydra/default.nix`
    is the Hydra module, and its option list is short.
 3. `nixos/modules/security/wrappers/` — the setuid wrapper mechanism.

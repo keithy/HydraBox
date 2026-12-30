@@ -85,7 +85,7 @@ subject — a CI/CD framework is not proved by a green interface.
 - The `bashaform` submodule's commit (`490dbae`, the ccx23 catalogue
   entry) is **local only** — `git push origin beta` times out. Until it
   reaches GitLab, anyone cloning HydraBox cannot rent the box: the
-  shape catalogue is what `boxes/hydra.hcloud/shape.pkl` imports.
+  shape catalogue is what `hydrabox-examples/hydra.hcloud/shape.pkl` imports.
 - **`remote-tool/remote` has drifted** from `hb` — it is 114 lines
   behind upstream, and lacks the `u_realpath` helper and the
   `g_debug_opts` completion list. The framework's own guidance is to

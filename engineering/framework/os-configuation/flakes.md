@@ -7,7 +7,7 @@ HydraBox asks of it.
 
 ## What the flake is here
 
-**The host, as one expression.** `boxes/<name>/ROOT/etc/nixos/flake.nix`
+**The host, as one expression.** `hydrabox-examples/<name>/ROOT/etc/nixos/flake.nix`
 — the disk, the system, and every layer of it, in one file.
 
 ```nix
@@ -200,7 +200,7 @@ tracked.
 
 ## Where to read next
 
-1. `boxes/hydra.hcloud/ROOT/etc/nixos/flake.nix` — the flake itself.
+1. `hydrabox-examples/hydra.hcloud/ROOT/etc/nixos/flake.nix` — the flake itself.
 2. `commands/convert.cmd.sh` — the conversion, and the invocation.
 3. `nixos/modules/` in nixpkgs — the Hydra module and the disko
    module's own entry point.

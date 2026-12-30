@@ -54,7 +54,7 @@ source "${HYDRABOX_LIB:-${g_dir}/remote-tool/lib}/host.sh"
 # shellcheck source=../remote-tool/lib/hydra.sh
 source "${HYDRABOX_LIB:-${g_dir}/remote-tool/lib}/hydra.sh"
 
-boxes_dir="${HYDRABOX_BOXES:-${g_dir}/boxes}"
+boxes_dir="${HYDRABOX_BOXES:-${g_dir}/hydrabox-examples}"
 boxes_dir="${boxes_dir/#\~/$HOME}"
 
 # The project to build. It is the current directory unless the

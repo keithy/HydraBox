@@ -63,7 +63,8 @@ source "${HYDRABOX_LIB:-${g_dir}/remote-tool/lib}/cook.sh"
 # shellcheck source=../remote-tool/lib/ssh.sh
 source "${HYDRABOX_LIB:-${g_dir}/remote-tool/lib}/ssh.sh"
 
-boxes_dir="${g_dir}/boxes"
+boxes_dir="${HYDRABOX_BOXES:-${g_dir}/hydrabox-examples}"
+boxes_dir="${boxes_dir/#\~/$HOME}"
 
 want=""
 reboot=false

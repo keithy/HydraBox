@@ -46,9 +46,9 @@ _build.log
 # box.pkl the moment either changes, and nothing errors. Refresh it
 # when box.pkl changes:
 #
-#     cd boxes/<name> && bf <provider> box
+#     cd hydrabox-examples/<name> && bf <provider> box
 #
-# (see boxes/README.md)
+# (see hydrabox-examples/README.md)
 
 # macOS
 .DS_Store

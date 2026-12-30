@@ -241,4 +241,4 @@ password.
 
 1. `TekWizely/bash-tpl` — the upstream README, the full reference.
 2. `remote-tool/lib/cook.sh` — the cook, and how it renders.
-3. `boxes/hydra.hcloud/ROOT/etc/` — the three templates.
+3. `hydrabox-examples/hydra.hcloud/ROOT/etc/` — the three templates.

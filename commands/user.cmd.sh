@@ -14,7 +14,7 @@ if ! command -v jq &>/dev/null; then
     exit 1
 fi
 source "${HYDRABOX_LIB:-${g_dir}/remote-tool/lib}/host.sh"
-boxes_dir="${HYDRABOX_BOXES:-${g_dir}/boxes}"
+boxes_dir="${HYDRABOX_BOXES:-${g_dir}/hydrabox-examples}"
 boxes_dir="${boxes_dir/#\~/$HOME}"
 project="${HB_PROJECT:-$PWD}"
 project="${project/#\~/$HOME}"

@@ -83,7 +83,7 @@ is used.
 ### 4. Check it
 
 ```bash
-cd boxes/arm.large.hetzner
+cd hydrabox-examples/arm.large.hetzner
 bf hetzner setup
 ```
 

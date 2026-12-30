@@ -44,7 +44,7 @@ HydraBox/
 ├── hb                     # the entry point
 ├── commands/              # one file per subcommand
 ├── remote-tool/           # driving the box over ssh
-├── boxes/                 # the box models, one per provider
+├── hydrabox-examples/   # example box models, one per provider
 ├── cloudflare-tool/       # the Cloudflare client
 ├── setup-tool/            # preparing a box
 ├── bashaform/             # submodule — the estate's provider layer
@@ -78,10 +78,15 @@ it never goes near the project.
 
 ## The boxes
 
-`boxes/hydra.hcloud` is a Hetzner ccx23 in Nuremberg. `boxes/hydra.aws`
-is the same shape on AWS. Each is a **model** — `box.pkl`, a pkl file
-holding the shape, the size, where it sits, and the key it is reached
-with.
+`hydrabox-examples/` holds **examples** — box models that show what
+HydraBox can manage, one per provider. They are examples and not the
+boxes a customer would write: a customer brings their own, and the
+directory name says so.
+
+`hydrabox-examples/hydra.hcloud` is a Hetzner ccx23 in Nuremberg, and
+`hydrabox-examples/hydra.aws` is the same shape on AWS. Each is a
+**model** — `box.pkl`, a pkl file holding the shape, the size, where
+it sits, and the key it is reached with.
 
 The shape catalogue lives in the `bashaform` submodule, not here.
 
@@ -90,7 +95,7 @@ box in the estate. It is a derived file, and it drifts silently when
 `box.pkl` changes. Refresh it when the model changes:
 
 ```bash
-cd boxes/<name> && bf <provider> box
+cd hydrabox-examples/<name> && bf <provider> box
 ```
 
 ## Secrets
