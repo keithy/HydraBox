@@ -122,11 +122,16 @@
         # hostname: the ingress rules are matched against the name the
         # request arrived with.
         #
+        # It is named for the box and the service, in that order, so
+        # that everything under this box's name is together:
+        # hydra.angelic.cloud is the web interface and
+        # hydra-ssh.angelic.cloud is the ssh.
+        #
         # ## It is one label deep, and that is not a choice
         #
         # The zone's certificate covers "*.angelic.cloud" and
         # "angelic.cloud" — and a wildcard covers ONE label. So
-        # "ssh.angelic.cloud" has a certificate and
+        # "hydra-ssh.angelic.cloud" has a certificate and
         # "ssh.hydra.angelic.cloud" does not, and the edge answers
         # the second with a TLS handshake failure:
         #
@@ -135,7 +140,7 @@
         # The failure is at the edge, before any request reaches the
         # tunnel, so it looks like the tunnel is broken. It is not —
         # it is the certificate's depth.
-        SshHostname = "ssh.angelic.cloud";
+        SshHostname = "hydra-ssh.angelic.cloud";
 
         # The tunnel's name. It is the module's name for the tunnel,
         # and it is part of the unit's name — the module makes a unit
