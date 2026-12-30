@@ -12,10 +12,21 @@ own guide to customising it; this is the write-up of what it means for
 
 A **single bash script** — that dispatches to sub-commands in a `commands/` directory
 
-It is MIT licensed. `~/code/groan-dev/groan` is the upstream; a project copies
-relevant parts of and renames the script to its own command name. 
+It is MIT licensed. `~/code/groan-dev/groan` is the upstream; the user copies
+and renames the script to its own command name to be the CLI manager for given project i.e. 
 
-**HydraBox is such a copy, and `hb` is the renamed script**
+- `groan` -> `angel` - AngelBox
+- `groan` -> `bf` - Bashaform
+- `groan` -> `mb` - MicroBox
+- `groan` -> `hb` - HydraBox
+
+The User then copies commands, sub-command dispatchers and sub-tools, to build the tool
+that they need. If the tool needs:
+
+- to be able to self update, `hb setup update`
+- to be able to self install, `hb setup self-install`
+
+**HydraBox is one such a copy, and `hb` is the renamed script**
 
 The groan framework and `hb` script knows nothing about Hydra.
 It knows how to run a sub-command, source it, and render its help.
@@ -114,19 +125,40 @@ is now two lines elsewhere:
 
 Neither touches the dispatcher. The framework is the framework.
 
-### The four sub-suites
+### The five sub-suites
 
-HydraBox has four sub-suites. Each has its own conf and its own
-`commands/`; two of them also have their own dispatcher, and two do
+HydraBox has five sub-suites. Each has its own conf and its own
+`commands/`; two of them also have their own dispatcher, and three do
 not — those are dispatched through the parent's dispatcher with
 `g_subcmd_locations` re-rooted.
 
 | suite | dispatcher | conf |
 | --- | --- | --- |
 | `remote-tool` | `remote-tool/remote` | `remote-tool/remote-tool.conf` |
+| `box-tool` | *none — no dispatcher file* | `box-tool/box-tool.conf` |
 | `setup-tool` | *none — no dispatcher file* | `setup-tool/setup-tool.conf` |
 | `cloudflare-tool` | *none — no dispatcher file* | `cloudflare-tool/cloudflare-tool.conf` |
 | `bashaform` | `bashaform/bf` (the submodule's own) | (the submodule's own) |
+
+`box-tool` is the box's lifecycle — rent, convert, update, park,
+release, resume — and it is a suite of its own because a suite that
+is about one thing is a suite whose name says what it is. The
+commands are reached as `hb box <command>`, and they are run from
+the box's own directory:
+
+```bash
+cd hydra.hcloud && ../../hb box park
+```
+
+Which is the estate's own shape: `angel nixos nixoply --set=base`
+for a command pack, `bf hetzner launch` for a provider. The suite
+is named, and the command is inside it.
+
+The paths in those commands are `${g_dir}` — the installation root —
+and not `${my_dir}`, which is the command's own directory and would
+change meaning when the command moved into a suite. That is the
+whole of what moving a command costs: check what it thinks the
+installation root is.
 
 Each is reached through a **shim in the parent's `commands/`**:
 
@@ -259,7 +291,7 @@ box library and the shared remote library live. It does **not** set
   framework's preferred pattern for a leaf that chains to a leaf is
   `g_subTool` + `g_readConfig` + `g_aliasDispatch`, in a plain
   `<name>.cmd.sh`. HydraBox uses the older `.sub.<tool>.cmd.sh` form
-  with `g_nextDispatch` for all four sub-suites. The older form still
+  with `g_nextDispatch` for all five sub-suites. The older form still
   works — the framework recognises `*.sub.*.cmd.*` — and the
   destination must be declared by `g_subTool` in the body regardless.
 - **It does not use `g_declare_options`.** Only one command mentions

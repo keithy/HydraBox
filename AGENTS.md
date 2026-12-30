@@ -5,6 +5,15 @@ NixOS, runs [Hydra](https://nixos.org/hydra/) on it, builds a project's
 derivations, and **parks** the host — snapshotted and stopped, not
 destroyed.
 
+## The engineering knowledge base
+
+This project is an integration and customization of several tools documented:
+`./engineering/frameworks` When you learn something useful about how this
+project uses a tool, document it there.
+
+`./engineering/deployments` is for recording information pertinent to different
+use occasions.
+
 ## Rules
 
 **This is Users's project. Changes are proposed, not applied.**
@@ -16,7 +25,7 @@ editing rather than after: one question costs one round trip, a
 speculative change costs a revert.
 
 The blast radius is wider than it looks. `hb cook` renders templates
-into the box's tree; `hb convert` writes to a live host; `hb park`
+into the box's tree; `hb box convert` writes to a live host; `hb box park`
 terminates a server. Say what a change reaches before the first call,
 not after.
 
