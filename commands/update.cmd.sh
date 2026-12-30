@@ -205,23 +205,30 @@ rm -f "${cook_dir}.tar.gz"
 # Only the configuration is replaced, because the rest of the tree is
 # the box's, and the box owns it now.
 #
-# ## The extraction does not take ownership
+# ## The extraction takes neither the ownership nor the modes
 #
 # The tarball is made here, on the machine that is running the tool,
-# and tar records the ownership of the files it archives — which is
-# the ownership of the person running it. So the tarball carries that
-# uid, and extracting it over the box's root sets the ownership of
-# what it lands on to it.
+# and tar records what it finds: the ownership of the person running
+# it, and the modes of the directories it archives.
 #
-# That is harmless where it does not matter, and it is fatal where it
-# does: /etc ends up owned by an ordinary user, and sshd's StrictModes
-# refuses the key because the path to the authorized_keys file is not
-# root-owned. The box then refuses every key, with "Permission
-# denied", and says nothing about why — the ssh on the box is fine and
-# the key is fine and the authorized_keys file is fine.
+# So the tarball carries that uid, and it carries the cook
+# directory's own mode — which is 700, because mktemp makes it so.
 #
-# So the extraction is told not to take the ownership: --no-same-owner
-# leaves it to root, which is what owns /etc on a NixOS system.
+# Extracting that over the box's root sets the ownership of what it
+# lands on to an ordinary user, and sets the mode of / itself to
+# 700. And a root that nobody but root can enter is not a root that
+# services can work in: hydra-init runs psql as the postgres user,
+# and the postgres user cannot get into / to reach it. So the
+# activation fails, the rebuild fails with it, and the box is left
+# half-way through the change.
+#
+# Both are refused at the extraction: --no-same-owner leaves the
+# ownership to root, and --no-overwrite-dir leaves the modes of the
+# directories that are already there. The tree brings files; the box
+# keeps its own directories.
+#
+# The conversion already had this right, because nixos-anywhere copies
+# the tree with --no-same-owner.
 #
 # The error is not swallowed. A command that fails silently is worse
 # than one that fails loudly: the box is left in a state that has to
@@ -232,7 +239,7 @@ ssh -q "${ssh_options[@]}" \
         set -e
         rm -rf /$box_config
         mkdir -p /$box_config
-        tar -C / -xzf /root/hydrabox-update.tar.gz --no-same-owner
+        tar -C / -xzf /root/hydrabox-update.tar.gz --no-same-owner --no-overwrite-dir
         rm -f /root/hydrabox-update.tar.gz
         ls -la /$box_config
     " 2>&1 | sed 's/^/  /'
