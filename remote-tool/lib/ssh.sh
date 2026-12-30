@@ -51,7 +51,34 @@ remote_ssh_options ()
             return 1
         fi
         _opts+=(-i "$key")
+
+        # Only that key is offered.
+        #
+        # Without this, ssh offers every key the agent has before it
+        # gets to the box's own, and the box refuses them all — it
+        # knows one key and no other. The server's MaxAuthTries runs
+        # out before ssh reaches the right key, and it says "Too many
+        # authentication failures", which says nothing about which
+        # key was the problem.
+        #
+        # Then ssh falls back to a password, and the askpass helper is
+        # asked for one. In a script that is a hang: the helper waits
+        # for an answer that is never coming, and the command sits
+        # there until it times out.
+        #
+        # The box's key is the only key that can work, so it is the
+        # only one offered.
+        _opts+=(-o IdentitiesOnly=yes)
     fi
+
+    # Never ask for a password.
+    #
+    # A build host has a key, and the key is either right or it is
+    # not. A password prompt cannot help with either: there is no
+    # password, and the prompt is a hang in a script. So the attempt
+    # fails at once, with the reason, instead of waiting for an answer
+    # that is never coming.
+    _opts+=(-o BatchMode=yes)
 
     # The host key is not checked, for the reasons above.
     _opts+=(-o StrictHostKeyChecking=no)

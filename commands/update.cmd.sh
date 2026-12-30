@@ -204,15 +204,44 @@ rm -f "${cook_dir}.tar.gz"
 #
 # Only the configuration is replaced, because the rest of the tree is
 # the box's, and the box owns it now.
+#
+# ## The extraction does not take ownership
+#
+# The tarball is made here, on the machine that is running the tool,
+# and tar records the ownership of the files it archives — which is
+# the ownership of the person running it. So the tarball carries that
+# uid, and extracting it over the box's root sets the ownership of
+# what it lands on to it.
+#
+# That is harmless where it does not matter, and it is fatal where it
+# does: /etc ends up owned by an ordinary user, and sshd's StrictModes
+# refuses the key because the path to the authorized_keys file is not
+# root-owned. The box then refuses every key, with "Permission
+# denied", and says nothing about why — the ssh on the box is fine and
+# the key is fine and the authorized_keys file is fine.
+#
+# So the extraction is told not to take the ownership: --no-same-owner
+# leaves it to root, which is what owns /etc on a NixOS system.
+#
+# The error is not swallowed. A command that fails silently is worse
+# than one that fails loudly: the box is left in a state that has to
+# be diagnosed from the outside, and the message that says what went
+# wrong is the only thing that saves the diagnosis.
 ssh -q "${ssh_options[@]}" \
     "root@${address}" "
         set -e
         rm -rf /$box_config
         mkdir -p /$box_config
-        tar -C / -xzf /root/hydrabox-update.tar.gz
+        tar -C / -xzf /root/hydrabox-update.tar.gz --no-same-owner
         rm -f /root/hydrabox-update.tar.gz
         ls -la /$box_config
-    " >/dev/null 2>&1
+    " 2>&1 | sed 's/^/  /'
+
+if [[ "${PIPESTATUS[0]}" != "0" ]]; then
+    echo
+    echo "error: could not copy the tree to the box" >&2
+    exit 1
+fi
 
 echo "  the tree is on the box, at /$box_config"
 
@@ -264,7 +293,23 @@ echo \$? > ${rebuild_rc_file}
 REBUILDER
         chmod +x /root/hydrabox-rebuild.sh
         setsid /root/hydrabox-rebuild.sh >/dev/null 2>&1 < /dev/null &
-    " >/dev/null 2>&1
+    " 2>&1 | sed 's/^/  /'
+
+# The launch is allowed to fail, and the failure is reported.
+#
+# The framework runs with "set -euo pipefail", so a failing ssh inside
+# a pipeline aborts the whole script — and the error was being
+# swallowed by the redirect as well, so the update stopped at the
+# rebuild and said nothing about why.
+#
+# That is worth being careful about: a command that fails silently is
+# worse than one that fails loudly, because the box is left in a state
+# that has to be diagnosed from the outside.
+if [[ "${PIPESTATUS[0]}" != "0" ]]; then
+    echo
+    echo "error: could not start the rebuild on the box" >&2
+    exit 1
+fi
 
 # And then wait for it, by the exit status file.
 #
