@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# `"$g_path" resume` — a build host again, from its snapshot.
+# `"$g_path" box resume` — a build host again, from its snapshot.
 #
 # A parked host is a snapshot and no server: the server was
 # terminated, because a stopped server is still billed. So resuming
@@ -10,9 +10,9 @@
 # so that the session and the ssh reach the new host.
 #
 # Usage:
-#   "$g_path" resume                 ; resume the default host
-#   "$g_path" resume <name>          ; resume this box
-#   "$g_path" resume --confirm       ; do it for real
+#   "$g_path" box resume                 ; resume the default host
+#   "$g_path" box resume <name>          ; resume this box
+#   "$g_path" box resume --confirm       ; do it for real
 
 me "$BASH_SOURCE" #tradition
 

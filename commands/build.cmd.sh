@@ -150,7 +150,7 @@ fi
 # --- 1. rent ----------------------------------------------------------
 
 echo "── 1. rent ──────────────────────────────────────────────"
-if ! "$g_path" rent "$host" "${confirm_flag[@]}"; then
+if ! "$g_path" box rent "$host" "${confirm_flag[@]}"; then
     echo "error: could not rent the host" >&2
     exit 1
 fi
@@ -164,7 +164,7 @@ if ! "$g_path" remote test --wait; then
     # The host was rented, so it must be released, whatever went
     # wrong. A host that is left running because the build failed is
     # exactly the outcome this lifecycle exists to prevent.
-    "$g_path" release "$host" "${confirm_flag[@]}" || true
+    "$g_path" box release "$host" "${confirm_flag[@]}" || true
     exit 1
 fi
 
@@ -200,9 +200,9 @@ else
     $CONFIRM && convert_args+=(--confirm)
     $DRYRUN && convert_args+=(--dry-run)
 
-    if ! "$g_path" convert "${convert_args[@]}"; then
+    if ! "$g_path" box convert "${convert_args[@]}"; then
         echo "error: the host could not be converted" >&2
-        "$g_path" release "$host" "${confirm_flag[@]}" || true
+        "$g_path" box release "$host" "${confirm_flag[@]}" || true
         exit 1
     fi
 
@@ -210,7 +210,7 @@ else
     # address. The remote configuration is rewritten with it.
     if ! "$g_path" host-select "$host" --confirm; then
         echo "error: could not find the host's new address" >&2
-        "$g_path" release "$host" "${confirm_flag[@]}" || true
+        "$g_path" box release "$host" "${confirm_flag[@]}" || true
         exit 1
     fi
 fi
@@ -241,7 +241,7 @@ echo "build:  hydra"
 # if they are not right.
 if ! hydrabox_hydra_ensure_user "$hydra_user"; then
     echo "error: could not make the Hydra account" >&2
-    "$g_path" release "$host" "${confirm_flag[@]}" || true
+    "$g_path" box release "$host" "${confirm_flag[@]}" || true
     exit 1
 fi
 
@@ -253,7 +253,7 @@ fi
 # too.
 if ! trigger_out="$(hydrabox_hydra_trigger "$hydra_project" "$hydra_jobset")"; then
     echo "error: could not trigger the jobset" >&2
-    "$g_path" release "$host" "${confirm_flag[@]}" || true
+    "$g_path" box release "$host" "${confirm_flag[@]}" || true
     exit 1
 fi
 
@@ -304,9 +304,9 @@ $KEEP && release_args+=(--keep)
 $PARK && release_args+=(--park)
 $DESTROY && release_args+=(--destroy)
 if [[ ${#release_args[@]} -gt 0 ]]; then
-    "$g_path" release "$host" "${release_args[@]}"
+    "$g_path" box release "$host" "${release_args[@]}"
 else
-    "$g_path" release "$host" "${confirm_flag[@]}"
+    "$g_path" box release "$host" "${confirm_flag[@]}"
 fi
 release_rc=$?
 
@@ -329,7 +329,7 @@ if $KEEP; then
     echo
     echo "the host is still running, and still costing:"
     echo "  $cost_note"
-    echo "release it with: "$g_path" release $host --confirm"
+    echo "release it with: "$g_path" box release $host --confirm"
 elif $DESTROY; then
     echo
     echo "the host is destroyed, snapshot and all."
@@ -337,7 +337,7 @@ else
     echo
     echo "the host is parked: snapshotted, and the server terminated."
     echo "  its nix store goes with the snapshot, so the next build starts warm."
-    echo "  '"$g_path" resume' makes a server from the snapshot again."
+    echo "  '"$g_path" box resume' makes a server from the snapshot again."
 fi
 
 exit $release_rc

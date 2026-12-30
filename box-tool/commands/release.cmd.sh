@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# `"$g_path" release` — release the build host.
+# `"$g_path" box release` — release the build host.
 #
 # The default is to **park** it: snapshot the disk, then terminate the
 # server. The snapshot is an image, so it outlives the server and
@@ -20,11 +20,11 @@
 # --keep it is left running.
 #
 # Usage:
-#   "$g_path" release                  ; park the default host
-#   "$g_path" release <name>           ; park this box
-#   "$g_path" release --destroy        ; delete it, keeping no snapshot
-#   "$g_path" release --keep           ; leave it running
-#   "$g_path" release --confirm        ; do it for real
+#   "$g_path" box release                  ; park the default host
+#   "$g_path" box release <name>           ; park this box
+#   "$g_path" box release --destroy        ; delete it, keeping no snapshot
+#   "$g_path" box release --keep           ; leave it running
+#   "$g_path" box release --confirm        ; do it for real
 #
 # The session is terminated before the box goes. A two-way mutagen
 # session that outliving its host fails on every scan, so the session
@@ -134,7 +134,7 @@ if ! $KEEP && ! $DESTROY; then
         echo
         echo "parked:  the server is gone and its snapshot has the nix store in it."
         echo "         the next build starts warm, and costs only what the snapshot costs."
-        echo "         '"$g_path" resume' makes a server from the snapshot again."
+        echo "         '"$g_path" box resume' makes a server from the snapshot again."
     fi
     exit $rc
 fi

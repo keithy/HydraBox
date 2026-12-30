@@ -284,11 +284,12 @@ copy in step.
 
 ```bash frame="terminal"
 $ hb build        rent → convert → build through Hydra → park
-$ hb convert      make the host a Hydra host, NixOS with Hydra on it
-$ hb park         snapshot the host and terminate the server
-$ hb resume       a new server from the snapshot
-$ hb release      park by default; --destroy deletes it instead
-$ hb rent         just create the host
+$ hb box convert  make the host a Hydra host, NixOS with Hydra on it
+$ hb box park     snapshot the host and terminate the server
+$ hb box resume   a new server from the snapshot
+$ hb box release  park by default; --destroy deletes it instead
+$ hb box rent     just create the host
+$ hb box update   update a running box's configuration
 $ hb host-select  choose the host, and write the configuration
 $ hb remote ...   the remote machinery
 $ hb setup        install hb itself

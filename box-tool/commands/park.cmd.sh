@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# `"$g_path" park` — park the build host.
+# `"$g_path" box park` — park the build host.
 #
 # Snapshot the disk, then **terminate the server**. The snapshot is an
 # image, so it outlives the server and keeps the nix store — the
@@ -12,14 +12,14 @@
 # snapshot is cheaper to keep than a server, and it is what is
 # actually wanted — the store.
 #
-# This is the default release. `"$g_path" release` parks, and
-# `"$g_path" release --destroy` deletes without keeping a snapshot.
+# This is the default release. `"$g_path" box release` parks, and
+# `"$g_path" box release --destroy` deletes without keeping a snapshot.
 #
 # Usage:
-#   "$g_path" park                  ; park the default host
-#   "$g_path" park <name>           ; park this box
-#   "$g_path" park --confirm        ; do it for real
-#   "$g_path" park --keep=2         ; keep two snapshots, drop the rest
+#   "$g_path" box park                  ; park the default host
+#   "$g_path" box park <name>           ; park this box
+#   "$g_path" box park --confirm        ; do it for real
+#   "$g_path" box park --keep=2         ; keep two snapshots, drop the rest
 
 me "$BASH_SOURCE" #tradition
 
@@ -123,7 +123,7 @@ if [[ $rc -eq 0 ]] && $CONFIRM; then
     echo
     echo "parked:  the server is gone and its snapshot has the nix store in it."
     echo "         the next build starts warm, and costs only what the snapshot costs."
-    echo "         '"$g_path" resume' makes a server from the snapshot again."
+    echo "         '"$g_path" box resume' makes a server from the snapshot again."
 fi
 
 exit $rc

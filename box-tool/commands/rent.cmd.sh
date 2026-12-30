@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# `"$g_path" rent` — create a build host.
+# `"$g_path" box rent` — create a build host.
 #
 # A build host is disposable: it exists to run one build, and it is
 # destroyed afterwards. Renting it is the first step of a build, and
@@ -11,10 +11,10 @@
 # Hetzner server, it knows how to ask bashaform to.
 #
 # Usage:
-#   "$g_path" rent                    ; rent $HB_HOST, or the default
-#   "$g_path" rent <name>             ; rent this box
-#   "$g_path" rent --dry-run          ; print what would happen
-#   "$g_path" rent --confirm          ; rent it for real
+#   "$g_path" box rent                    ; rent $HB_HOST, or the default
+#   "$g_path" box rent <name>             ; rent this box
+#   "$g_path" box rent --dry-run          ; print what would happen
+#   "$g_path" box rent --confirm          ; rent it for real
 #
 # The project is $HB_PROJECT, or the current directory.
 
@@ -102,7 +102,7 @@ provider="$(jq -r '.box.provider // empty' "${box_dir}/.box.json")"
 status_out="$(cd "$box_dir" && "$g_path" bashaform "$provider" status 2>&1 || true)"
 if echo "$status_out" | grep -q "$host"; then
     echo "info: a server named '$host' already exists — using it" >&2
-    echo "      (run '"$g_path" release $host' to destroy it)" >&2
+    echo "      (run '"$g_path" box release $host' to destroy it)" >&2
     exit 0
 fi
 
