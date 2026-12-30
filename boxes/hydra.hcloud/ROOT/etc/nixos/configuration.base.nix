@@ -34,6 +34,7 @@
   # The estate's layers are chained the same way.
   imports = [
     ./configuration.box.nix
+    ./modules/rescue_sshd.nix
   ];
 
   # --- the packages and the diagnostics -------------------------------------
