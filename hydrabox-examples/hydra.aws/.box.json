@@ -29,7 +29,11 @@
     "publicIp": "true",
     "awsConfig": "default",
     "awsConfigFile": "~/.aws/config",
-    "extraOptions": {}
+    "extraOptions": {},
+    "sshKeyTypes": [
+      "ed25519",
+      "rsa"
+    ]
   },
   "ssh": {
     "user": "root",
@@ -37,6 +41,14 @@
     "config_host": "hydra.aws",
     "keyName": "hydrabox-key",
     "keyFile": "~/.ssh/hydrabox-key.pem"
+  },
+  "probe": {
+    "enable": true,
+    "from": [
+      "/etc",
+      "/boot/.box.json"
+    ],
+    "to": "/Users/keith/code/HydraBox/hydrabox-examples/hydra.aws/(probed)"
   },
   "cook": {
     "templates": "inplace-bash-tpl",
@@ -58,5 +70,8 @@
     "hydraSendmailUser": "keithy@consultant.com",
     "hydraSendmailFrom": "infra@angelic.com",
     "hydrabox": "../../hb"
+  },
+  "generated": {
+    "sources": "4b12d28c5a3503e85b1ab7eaca4ccfff4c2fb71e70f6dfc6bd12bc53107a4f0a"
   }
 }
