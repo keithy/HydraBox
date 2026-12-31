@@ -32,7 +32,7 @@ $ mise config ls | grep -E "HydraBox|secrets"
 ```
 
 This brings in both the tools **and** the credentials.
-`MISE_CD` **adds to** the configuation hierarchy instead of replacing it, so the
+`MISE_CD` **adds to** the configuration hierarchy instead of replacing it, so the
 secrets come with it. And the true CWD the individual box model could provide local overrides.
 
 ## The secrets and the binaries

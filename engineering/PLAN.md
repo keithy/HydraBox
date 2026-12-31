@@ -25,8 +25,9 @@ different use occasions.
 | [command-dispatching/groan](framework/command-dispatching/groan.md) | the CLI framework under `hb` — the dispatcher, the sub-suites, the Nim client |
 | [ssh-configuration/ssh-config](framework/ssh-configuration/ssh-config.md) | ssh — the box's own config, the tunnel that carries the ssh, and the options |
 | [templating-engine/bash-tpl](framework/templating-engine/README.md) | the template engine — the tags, and the two things that bite |
-| [os-configuation/nixos](framework/os-configuation/nixos.md) | the operating system the box runs — the conversion, the layers, the disk |
-| [os-configuation/flakes](framework/os-configuation/flakes.md) | the host as one expression — the outputs, `specialArgs`, and how the conversion installs it |
+| [os-configuration/nixos](framework/os-configuration/nixos.md) | the operating system the box runs — the conversion, the layers, the disk |
+| [os-configuration/flakes](framework/os-configuration/flakes.md) | the host as one expression — the outputs, `specialArgs`, and how the conversion installs it |
+| [os-configuration/dendritic](framework/os-configuration/dendritic_nix_flake_architecture_guide.md) | the dendritic pattern — what the flake is not, and what it would take |
 | [toolchain/mise](framework/toolchain/mise.md) | the toolchain — the shim problem, `MISE_CD`, and the config hierarchy |
 
 ## Where the work is
