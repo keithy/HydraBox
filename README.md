@@ -248,6 +248,17 @@ the response to the create. **So if the key-pair is in the account
 and the file is not on this machine, the private half is gone** — not
 hidden, gone — and the key-pair has to be deleted and made again.
 
+**And on Oracle Cloud it is a third shape again:**
+
+```bash
+bf oci key --make
+```
+
+**The keypair is made here, and the public half is injected into the
+instance when it is launched.** There is no key-pair in the account —
+nothing to register, nothing to list — and the box's model says which
+file the public half is in, as `sshPubKey`.
+
 **The key is Ed25519, and that is the cloud's answer rather than the
 machine's.** The strongest key that exists is ML-DSA-44 — NIST FIPS
 204, in a hybrid with Ed25519 — and OpenSSH 10 makes it by default.
