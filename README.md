@@ -89,17 +89,7 @@ CLOUDFLARE__ZONE = "your-domain.com"
 credential is in the environment and never in a file the tool reads
 itself. It wants `CLOUDFLARE__API_KEY` and `CLOUDFLARE__ACCOUNT_ID`.
 
-### 3. The key
-
-**A box needs a key, and the key has two halves** — the public one in
-the cloud account, the private one on your machine:
-
-```bash
-ssh-keygen -t ed25519 -f ~/.ssh/hydrabox-key.pem -N "" -C hydrabox-key
-hcloud ssh-key create --name hydrabox-key --public-key "$(cat ~/.ssh/hydrabox-key.pem.pub)"
-```
-
-### 4. The box
+### 3. The box
 
 **A box is a model** — the shape, the size, where it sits, and the
 key it is reached with. The examples in `hydrabox-examples/` are
@@ -128,6 +118,42 @@ meta = new Dynamic {
     publication = "cloudflare"
 }
 ```
+
+### 4. The key
+
+**A box needs a key, and the key has two halves** — the public one in
+the cloud account, the private one on your machine. The command makes
+both, and only what is missing:
+
+```bash
+cd hydrabox-examples/mybox.hcloud
+../../hb bashaform hetzner make-key
+```
+
+```
+key:       hydrabox-key
+file:      /Users/you/.ssh/hydrabox-key.pem
+type:      ed25519
+
+the private half is there
+the project already has the key
+```
+
+**It is safe to run as often as you like** — the private half is made
+if the file is not there, the public half is registered if the
+project does not have it, and a key that is already there is left
+alone. That is the point of it: written by hand, the second run asks
+*"Overwrite (y/n)?"* — a hang in a script — and if it is answered no
+then the cloud is given the public half of a key the private half no
+longer matches, and the box cannot be reached.
+
+**The key type is the modern one where the machine can make it** —
+ML-DSA-44, which is NIST FIPS 204, in a hybrid with Ed25519, and the
+public key's type is `ssh-mldsa44-ed25519`. OpenSSH 10 makes it by
+default, and the box carries OpenSSH 10. **An older client cannot
+make it and falls back to Ed25519**, which is what the estate uses
+everywhere else — and the command says which it used, so the answer
+is never a guess.
 
 ### 5. The tunnel
 
