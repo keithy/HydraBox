@@ -228,9 +228,14 @@ provider's other action commands have:
 
 ```bash
 bf hetzner key              # report on the key
+bf hetzner key --list       # list the keys in the project
 bf hetzner key --make       # make it, and register the public half
 bf hetzner key --delete     # remove it from the project, and the private half
 ```
+
+**The listing needs no box** — it is of the project, not of the box —
+and it has the same shape in both providers, so a key looks the same
+whichever cloud holds it.
 
 **On AWS it is the other way round**, and the command says so:
 
