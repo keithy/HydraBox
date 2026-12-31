@@ -48,26 +48,62 @@ Parking is the third row.
 
 ## Getting started
 
+**From a clone to a running Hydra.** Every step, in the order they
+have to happen.
+
+### 1. The clone
+
 ```bash
 git clone --recursive https://github.com/keithy/HydraBox.git
 cd HydraBox
 mise install          # the tools this needs
 ```
 
-**Then tell it about your cloud.** A box needs a key, and the key has
-two halves — the public one in the cloud account, the private one on
-your machine:
+**`--recursive` matters.** `bashaform` is a submodule, and it is the
+provider layer — the thing that knows how to launch a Hetzner server.
+Without it there is no provider, and there is no box.
+
+### 2. Your own settings
+
+```bash
+cp mise/config.example.toml mise/config.local.toml
+```
+
+**It is not committed, and it is yours.** The values in it are the
+machine's, not the box's — the zone, the tunnel, the credential.
+
+It wants two things:
+
+```toml
+[env]
+# The secrets file — yours, with your Cloudflare credential in it.
+# It is read by mise, so the values land in the environment and the
+# tool never reads a file itself.
+_.file = "/path/to/your/secrets.env"
+
+# The Cloudflare zone the box's tunnel publishes.
+CLOUDFLARE__ZONE = "your-domain.com"
+```
+
+**The secrets file is yours to make**, and it is read by mise — so the
+credential is in the environment and never in a file the tool reads
+itself. It wants `CLOUDFLARE__API_KEY` and `CLOUDFLARE__ACCOUNT_ID`.
+
+### 3. The key
+
+**A box needs a key, and the key has two halves** — the public one in
+the cloud account, the private one on your machine:
 
 ```bash
 ssh-keygen -t ed25519 -f ~/.ssh/hydrabox-key.pem -N "" -C hydrabox-key
 hcloud ssh-key create --name hydrabox-key --public-key "$(cat ~/.ssh/hydrabox-key.pem.pub)"
 ```
 
-**Then give it a box.** The examples in `hydrabox-examples/` are box
-models — the shape, the size, where it sits, and the key it is reached
-with. `hydrabox-examples/hydra.hcloud` is a Hetzner cx43 in Nuremberg,
-and `hydrabox-examples/hydra.aws` is the same size on AWS. Copy the
-one for your cloud and change it:
+### 4. The box
+
+**A box is a model** — the shape, the size, where it sits, and the
+key it is reached with. The examples in `hydrabox-examples/` are
+examples; a customer brings their own and copies one to start from.
 
 ```bash
 cd hydrabox-examples
@@ -75,53 +111,148 @@ cp -R hydra.hcloud mybox.hcloud
 cd mybox.hcloud
 ```
 
-**A box is not one thing with a provider set on it.** The shape is
-the provider's, the location is the provider's, and so is the key:
-AWS takes an EC2 key-pair registered in the region rather than a
-public-key file, and the box is reached as the `ubuntu` user rather
-than `root`. So the family says which cloud — `hcloud` or `aws` —
-and each cloud has its own box.
-
-A box needs a name of its own, because a host is reached by the name
-it is given:
+**A box needs a name of its own**, because a host is reached by the
+name it is given:
 
 ```pkl
 name = "mybox"
 family = "lab"
 ```
 
-**Then set up your own settings.** Copy the example and fill it in:
+**And it needs the name it is published under**, because that is how
+a client will reach it — the tunnel's ssh hostname:
 
-```bash
-cp mise/config.example.toml mise/config.local.toml
+```pkl
+meta = new Dynamic {
+    hydraSshHost = "mybox-ssh.your-domain.com"
+    publication = "cloudflare"
+}
 ```
 
-That file is where your own values go, and it is not committed. It
-wants:
+### 5. The tunnel
 
-- **the secrets file** — a `.env` or `.json` file with your
-  Cloudflare API key and account id, named `CLOUDFLARE__API_KEY` and
-  `CLOUDFLARE__ACCOUNT_ID`
-- **the zone** — your Cloudflare zone, as `CLOUDFLARE__ZONE`
-- **the tunnel** — if you want the box published, the tunnel's name,
-  its id and the hostname it answers on
+**The secret first, and this order is not negotiable.** Cloudflare
+does not issue a tunnel's secret — it is the shared secret between
+cloudflared and the edge, and whoever makes the tunnel makes it. **It
+is readable in exactly one place: the response to the create that
+made it.** After that the API will not give it back.
 
-The secrets file is read by mise, so the credential is in the
-environment and never in a file the tool reads itself:
+So the secret is made and kept *before* the tunnel is created:
+
+```bash
+hb cloudflare tunnel --gen-secret --name=hydra --sops-file=/path/to/your/secrets.json
+```
+
+**It is written encrypted**, into the same sops file mise reads. Then
+the tunnel is made, with that secret:
+
+```bash
+hb cloudflare tunnel --create --name=hydra --confirm
+```
+
+```
+tunnel: 0d77f15f-c712-48ab-ac75-7bb352b756fb  hydra  inactive
+
+the credentials, for the host:
+{ "AccountTag": "...", "TunnelID": "...", "TunnelName": "hydra", "TunnelSecret": "..." }
+```
+
+**The tunnel's id goes in your settings**, because the tree's
+credentials template reads it:
 
 ```toml
-[env]
-_.file = "/path/to/your/secrets.env"
-CLOUDFLARE__ZONE = "your-domain.com"
+HYDRA__CLOUDFLARE__TUNNEL_ID = "0d77f15f-c712-48ab-ac75-7bb352b756fb"
+HYDRA__CLOUDFLARE__TUNNEL_NAME = "hydra"
+HYDRA__CLOUDFLARE__TUNNEL_HOSTNAME = "mybox.your-domain.com"
 ```
 
-**Then rent it.**
+**Two names, and they are not the same.** The tunnel carries two
+things — the web interface and the ssh — and the web is published at
+the tunnel's own hostname, because that is what the tunnel's ingress
+rule serves. The ssh is published at the box's own name from its
+model, because the ssh is the box's.
+
+### 6. Rent it
 
 ```bash
-hb rent --confirm
-hb convert --confirm
-hb build --confirm
+cd hydrabox-examples/mybox.hcloud
+../../hb box rent --confirm
 ```
+
+**The box's ssh config is written as it is created**, and so is the
+remote configuration — the ssh target, the key, and where the project
+is synced.
+
+### 7. Convert it
+
+```bash
+../../hb box convert --confirm
+```
+
+**This is the long one.** The tree is cooked — every `*-tmpl.*` file
+rendered, the credentials among them — and then nixos-anywhere
+installs NixOS onto the box's disk with the tree as the system's
+root. **The install runs from the installer, in RAM**, so the disk can
+be written, and the store is tmpfs, so the store cannot be swapped.
+
+**The conversion needs the box's own address, not the tunnel's** — a
+box that has just been rented has no tunnel yet, and the tree that
+carries one is not on it until the install has run. That is why the
+ssh config keeps the address as its `Hostname` and the tunnel as its
+`ProxyCommand`: the tool and the conversion take the first, and a
+person takes the second.
+
+### 8. Publish the name
+
+```bash
+../../hb cloudflare publish --confirm
+```
+
+**The name has to resolve**, or the tunnel answers for nothing: it
+makes a proxied CNAME at the tunnel's address.
+
+### 9. The administrator
+
+```bash
+../../hb user
+```
+
+**Hydra has an account a person logs in with.** `hb user` reads the
+user and the password from the environment, hashes the password, and
+sends only the hash to the box — so the password never leaves this
+machine.
+
+### 10. Prove it
+
+```bash
+hb remote exec -- 'systemctl is-active hydra-server'
+```
+
+```
+active
+```
+
+```bash
+curl -s -o /dev/null -w "%{http_code}\n" https://mybox.your-domain.com
+```
+
+```
+200
+```
+
+**That address is the tunnel's hostname** — the one in
+`HYDRA__CLOUDFLARE__TUNNEL_HOSTNAME` — because the web is published
+at the tunnel's own name.
+
+**And the ssh, through the tunnel:**
+
+```bash
+ssh mybox.lab
+```
+
+**That goes through Cloudflare's edge**, and the box needs no port
+open to the world for it. The box can tell the difference: a tunnel's
+session arrives over the loopback, from cloudflared.
 
 ## The commands
 
