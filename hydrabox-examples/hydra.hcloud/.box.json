@@ -30,6 +30,14 @@
     "keyName": "hydrabox-key",
     "keyFile": "~/.ssh/hydrabox-key.pem"
   },
+  "probe": {
+    "enable": true,
+    "from": [
+      "/etc",
+      "/boot/.box.json"
+    ],
+    "to": "/Users/keith/code/HydraBox/hydrabox-examples/hydra.hcloud/(probed)"
+  },
   "cook": {
     "templates": "inplace-bash-tpl",
     "infix": "-tmpl.",
@@ -50,5 +58,8 @@
     "hydraSendmailUser": "keithy@consultant.com",
     "hydraSendmailFrom": "infra@angelic.com",
     "hydrabox": "../../hb"
+  },
+  "generated": {
+    "sources": "078144ee2b3de7f7088b00c395615759870a19cd63b618623c7a45dbc78b68aa"
   }
 }
