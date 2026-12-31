@@ -73,7 +73,23 @@ uses the second — and so does a conversion, because a box that has
 just been rented has no tunnel yet.
 
 **The name is published by the tool**, as a proxied CNAME at the
-tunnel's address, so that the edge answers for it.
+tunnel's address, so that the edge answers for it. It is the
+Cloudflare plugin's own command:
+
+```bash
+cd hydrabox-examples/hydra.hcloud && ../../hb cloudflare publish
+hb cloudflare publish --host=hydra.hcloud
+```
+
+**The box is named by `--host`, then by `HB_HOST`, then by the box you
+are standing in** — there is no default, because a command that guesses
+a box is a command that acts on the wrong machine. And the command
+refuses a box that is published some other way, because publishing a
+Cloudflare tunnel for a box that does not use one would be publishing
+the wrong thing.
+
+**Rent and resume publish it too**, because a box that is published
+under a name nobody can resolve is not published.
 
 **One label deep.** The zone's certificate covers `*.angelic.cloud`,
 and a wildcard covers one label — so `hydra-ssh.angelic.cloud` has a

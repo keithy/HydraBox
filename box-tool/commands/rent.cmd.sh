@@ -208,10 +208,15 @@ if [[ $launch_rc -eq 0 ]] && ! $DRYRUN; then
         # The box's ssh_config gets the address, so that ssh reaches
         # the host by its name and the address is where it belongs —
         # with the machine, not in the model.
+        # The publish is a write, and so it needs the confirm that the
+        # framework was given.
+        publish_args=()
+        $CONFIRM && publish_args+=(--confirm)
+
         hydrabox_host_write_ssh_config "${box_dir}/.box.json" "$address" >/dev/null
         # And the name is published, so that a client can find the
         # box the way the model says it is published.
-        hydrabox_host_publish_ssh "${box_dir}/.box.json" || true
+        hydrabox_host_publish_ssh "${box_dir}/.box.json" "${publish_args[@]}" || true
         # The remote configuration is rewritten with the address in
         # it, so that the remote commands reach the host.
         hydrabox_host_write_config "${box_dir}/.box.json" "${HB_PROJECT:-$PWD}" "$address" >/dev/null

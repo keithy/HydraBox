@@ -131,10 +131,15 @@ echo "address: $address"
 
 # The box's ssh_config and the remote configuration are both
 # rewritten, so that ssh reaches the new server where it is.
+# The publish is a write, and so it needs the confirm that the
+# framework was given.
+publish_args=()
+$CONFIRM && publish_args+=(--confirm)
+
 hydrabox_host_write_ssh_config "${box_dir}/.box.json" "$address" >/dev/null
 # And the name is published, so that a client can find the box the
 # way the model says it is published.
-hydrabox_host_publish_ssh "${box_dir}/.box.json" || true
+hydrabox_host_publish_ssh "${box_dir}/.box.json" "${publish_args[@]}" || true
 hydrabox_host_write_config "${box_dir}/.box.json" "${HB_PROJECT:-$PWD}" "$address" >/dev/null
 
 echo

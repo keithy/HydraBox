@@ -197,6 +197,37 @@ hydrabox_host_ssh_key ()
     printf '%s' "${key/#\~/$HOME}"
 }
 
+# hydrabox_host_resolve() — find the box a command is about.
+#
+# Usage:
+#   box_dir="$(hydrabox_host_resolve "hydra.hcloud")"
+#
+# An explicit name, then the environment's HB_HOST, then the box you
+# are standing in. A box's directory holds its model — box.pkl — so
+# that is what the working directory is checked for.
+#
+# There is no default. A command that guesses a box is a command that
+# acts on the wrong machine, and the boxes directory is full of them.
+hydrabox_host_resolve ()
+{
+    local want="${1:-}"
+    local boxes_dir="${HYDRABOX_BOXES:-${g_dir:-.}/hydrabox-examples}"
+
+    [[ -z "$want" ]] && want="${HB_HOST:-}"
+
+    if [[ -n "$want" ]]; then
+        printf '%s' "${boxes_dir}/${want}"
+        return 0
+    fi
+
+    if [[ -f "${PWD}/box.pkl" ]]; then
+        printf '%s' "${PWD}"
+        return 0
+    fi
+
+    return 1
+}
+
 # hydrabox_host_publication_proxy_command() — how this box's ssh is
 # reached.
 #
