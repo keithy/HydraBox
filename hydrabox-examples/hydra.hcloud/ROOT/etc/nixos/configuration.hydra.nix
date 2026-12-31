@@ -30,6 +30,18 @@
   # and the builds are the estate's own.
   nix.settings.trusted-users = [ "root" "@hydra" "@hydra-builder" ];
 
+  # Two builds at a time, not four.
+  #
+  # Nix's default is "auto", which on four cores is four, and each
+  # build may use every core — so four builds share the memory, and
+  # each one wants as much as it can take. The host has 8GB, and the
+  # Hydra services themselves use under a gigabyte of it, so what is
+  # left is what the builds have between them.
+  #
+  # Two is the number that leaves each build room and keeps the box
+  # alive. A build that wants more than that wants the 16GB host.
+  nix.settings.max-jobs = 2;
+
   services.hydra.enable = true;
 
   # The web interface, and the websocket server that streams the

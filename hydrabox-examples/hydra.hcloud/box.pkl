@@ -40,9 +40,9 @@ import "../../bashaform/hetzner/_location/locations.pkl" as loc
 box: shape.HostBox = new {
     name = "hydra"
     family = "hcloud"
-    desc = "Hetzner ccx23 x86 Hydra host (4 dedicated vCPU / 16GB) — parked, not destroyed"
+    desc = "Hetzner cpx32 x86 Hydra host (4 shared vCPU / 8GB) — parked, not destroyed"
     location = loc.nbg1
-    instance = shape.ccx23_ubuntu_24_04
+    instance = shape.cpx32_ubuntu_24_04
 }
 
 ssh: shape.Ssh = new {

@@ -3,7 +3,7 @@
     "name": "hydra",
     "family": "hcloud",
     "fullName": "hydra.hcloud",
-    "desc": "Hetzner ccx23 x86 Hydra host (4 dedicated vCPU / 16GB) — parked, not destroyed",
+    "desc": "Hetzner cpx32 x86 Hydra host (4 shared vCPU / 8GB) — parked, not destroyed",
     "provider": "hetzner",
     "instanceId": "",
     "label": "",
@@ -13,8 +13,8 @@
       "networkZone": "eu-central"
     },
     "instance": {
-      "shape": "ccx23",
-      "spec": "4 vCPU.16GB.SSD (dedicated)",
+      "shape": "cpx32",
+      "spec": "4 vCPU.8GB.NVMe",
       "docs": "https://www.hetzner.com/cloud#pricing",
       "image": "ubuntu-24.04",
       "userData": ""
@@ -62,6 +62,6 @@
     "hydrabox": "../../hb"
   },
   "generated": {
-    "sources": "1d1f612dd9019f3212dab0d365da8002a8600bb86c5889990d18914b40d9530b"
+    "sources": "0048161935d10eb9e32e21bd3efebc4aa60d1f918fc8ae320f1954a17664dc23"
   }
 }
