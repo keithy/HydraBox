@@ -58,9 +58,12 @@ not interchangeable.
 
 ### The ssh is worth a line of its own
 
-**macOS ships OpenSSH 9.9, and OpenSSH 10 is what makes the
+**macOS ships OpenSSH 9.9, and OpenSSH 10 is what can make the
 post-quantum key** — ML-DSA-44, which is NIST FIPS 204, in a hybrid
 with Ed25519. MacPorts has 10.6, the same version the box carries.
+**Hetzner does not take that key yet**, so today it makes no
+difference — but a cloud that does will get it, from the same
+command.
 
 ```bash
 sudo port install openssh
@@ -71,9 +74,10 @@ MacPorts' ssh is the one that runs — no path to set, and no alias to
 remember:
 
 **Check it after installing**, in a new shell: `ssh -V` says which one
-you have, and `ssh-keygen -?` names the key types it can make. If
-`mldsa44-ed25519` is among them, the post-quantum key is available —
-and `bf hetzner make-key` will use it.
+you have, and `ssh-keygen -?` names the key types it can make. A
+newer ssh is worth having — Hetzner does not take the post-quantum
+key yet, but a cloud that does will get it from this command without
+a change.
 
 **And check your `~/.ssh/config`.** macOS's ssh reads it, and so does
 MacPorts', and one option in it is an Apple addition that stock
@@ -219,16 +223,16 @@ alone. That is the point of it: written by hand, the second run asks
 then the cloud is given the public half of a key the private half no
 longer matches, and the box cannot be reached.
 
-**The key type is the modern one where the machine can make it** —
-ML-DSA-44, which is NIST FIPS 204, in a hybrid with Ed25519, and the
-public key's type is `ssh-mldsa44-ed25519`. OpenSSH 10 makes it by
-default, and the box carries OpenSSH 10. **An older client cannot
-make it and falls back to Ed25519**, which is what the estate uses
-everywhere else — and the command says which it used, so the answer
-is never a guess.
+**The key is Ed25519, and that is the cloud's answer rather than the
+machine's.** The strongest key that exists is ML-DSA-44 — NIST FIPS
+204, in a hybrid with Ed25519 — and OpenSSH 10 makes it by default.
+**Hetzner refuses it**: the API validates the type against a fixed
+list, and `ssh-mldsa44-ed25519` is not on it.
 
-**macOS ships OpenSSH 9.9, which cannot make it.** MacPorts has
-10.6 — see [Prerequisites](#prerequisites).
+So the provider declares the types its cloud accepts, and the command
+makes the best one the cloud takes and this machine can make. **The
+command says which it used and why not a stronger one**, so the
+answer is never a guess.
 
 ### 5. The tunnel
 
