@@ -203,7 +203,7 @@ both, and only what is missing:
 
 ```bash
 cd hydrabox-examples/mybox.hcloud
-../../hb bashaform hetzner make-key
+../../hb bashaform hetzner key --make
 ```
 
 ```
@@ -222,6 +222,26 @@ alone. That is the point of it: written by hand, the second run asks
 *"Overwrite (y/n)?"* — a hang in a script — and if it is answered no
 then the cloud is given the public half of a key the private half no
 longer matches, and the box cannot be reached.
+
+**One command, with the action in an option** — the same shape the
+provider's other action commands have:
+
+```bash
+bf hetzner key              # report on the key
+bf hetzner key --make       # make it, and register the public half
+bf hetzner key --delete     # remove it from the project, and the private half
+```
+
+**On AWS it is the other way round**, and the command says so:
+
+```bash
+bf aws key --make
+```
+
+**AWS makes the keypair** and hands the private half back once, in
+the response to the create. **So if the key-pair is in the account
+and the file is not on this machine, the private half is gone** — not
+hidden, gone — and the key-pair has to be deleted and made again.
 
 **The key is Ed25519, and that is the cloud's answer rather than the
 machine's.** The strongest key that exists is ML-DSA-44 — NIST FIPS
