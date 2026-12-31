@@ -297,7 +297,7 @@ $ hb setup        install hb itself
 
 ## What has been tested
 
-Against a real host, a Hetzner cx43 in Nuremberg:
+Against a real host, a Hetzner cpx32 in Nuremberg:
 
 - the **conversion**, as one command, to a host running Hydra with
   five services active and the interface answering

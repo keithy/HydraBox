@@ -4,3 +4,5 @@ Host *hydra.hcloud*
     IdentityFile /Users/keith/.ssh/hydrabox-key.pem
     Hostname 167.235.66.125
     ProxyCommand cloudflared access ssh --hostname hydra-ssh.angelic.cloud
+    StrictHostKeyChecking no
+    UserKnownHostsFile /dev/null

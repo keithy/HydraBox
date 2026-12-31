@@ -338,7 +338,25 @@ hydrabox_host_write_ssh_config ()
         printf '    Port %s\n' "$port"
         [[ -n "$key" ]] && printf '    IdentityFile %s\n' "$key"
         [[ -n "$address" ]] && printf '    Hostname %s\n' "$address"
-        [[ -n "$proxy_command" ]] && printf '    %s' "$proxy_command"
+        # The newline is added here: the command substitution that
+        # fetched it stripped the one it ended with.
+        [[ -n "$proxy_command" ]] && printf '    %s\n' "$proxy_command"
+
+        # The host key is not checked, for the estate's own reasons.
+        #
+        # A build host is disposable: it is deleted and recreated, and
+        # the provider reuses the address. The address comes back with
+        # a different host key, and ssh refuses a changed key — under
+        # every checking mode, because it compares before it asks.
+        # So the box cannot be reached by a person at all, after the
+        # first recreation, unless the key is not checked.
+        #
+        # The estate's own preparation.ssh_config answers with the
+        # same pair, and the tool's own ssh carries it too. This is
+        # the third place it belongs, and it is the place a person
+        # reads.
+        printf '    StrictHostKeyChecking no\n'
+        printf '    UserKnownHostsFile /dev/null\n'
     } > "${box_dir}/box.ssh_config"
 
     printf '%s' "${box_dir}/box.ssh_config"

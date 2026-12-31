@@ -83,7 +83,7 @@ HydraBox can manage, one per provider. They are examples and not the
 boxes a customer would write: a customer brings their own, and the
 directory name says so.
 
-`hydrabox-examples/hydra.hcloud` is a Hetzner ccx23 in Nuremberg, and
+`hydrabox-examples/hydra.hcloud` is a Hetzner cpx32 in Nuremberg, and
 `hydrabox-examples/hydra.aws` is the same shape on AWS. Each is a
 **model** — `box.pkl`, a pkl file holding the shape, the size, where
 it sits, and the key it is reached with.
