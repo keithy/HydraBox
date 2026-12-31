@@ -42,6 +42,16 @@
 # project for the same reason.
 HYDRABOX_REMOTE_BASE="${HYDRABOX_REMOTE_BASE:-/root}"
 
+# The publication options — how a box is published, and how a client
+# reaches it.
+#
+# They live beside this file rather than in it, because they are
+# plugins: a box names one in its model, and each knows about its own
+# service and nothing else.
+#
+# shellcheck source=../../publication/_functions.sh
+source "${HYDRABOX_PUBLICATIONS:-${g_dir:-.}/publication}/_functions.sh"
+
 # Where the generated host configuration is written.
 #
 # ${g_dir}/config is where the framework looks for a config file
@@ -187,6 +197,52 @@ hydrabox_host_ssh_key ()
     printf '%s' "${key/#\~/$HOME}"
 }
 
+# hydrabox_host_publication_proxy_command() — how this box's ssh is
+# reached.
+#
+# Usage:
+#   line="$(hydrabox_host_publication_proxy_command "$box_json")"
+#
+# The publication option is the box's fact, and the option knows what
+# its own way in is. A box published plainly has none, and the line is
+# empty.
+hydrabox_host_publication_proxy_command ()
+{
+    local box_json="$1"
+
+    local publication hostname
+    publication="$(jq -r '.meta.publication // "direct"' "$box_json" 2>/dev/null)"
+    hostname="$(jq -r '.meta.hydraSshHost // empty' "$box_json" 2>/dev/null)"
+
+    # A box with no published name has nothing to reach it by.
+    [[ -z "$hostname" ]] && return 0
+
+    publication_source "$publication" || return 1
+    publication_proxy_command "$hostname"
+}
+
+# hydrabox_host_publish_ssh() — make the box's published name resolve.
+#
+# Usage:
+#   hydrabox_host_publish_ssh "$box_json"
+#
+# The name is on the account the option lives on, so the option does
+# the publishing. A box published plainly has no name to publish, and
+# this does nothing.
+hydrabox_host_publish_ssh ()
+{
+    local box_json="$1"
+
+    local publication hostname
+    publication="$(jq -r '.meta.publication // "direct"' "$box_json" 2>/dev/null)"
+    hostname="$(jq -r '.meta.hydraSshHost // empty' "$box_json" 2>/dev/null)"
+
+    [[ -z "$hostname" ]] && return 0
+
+    publication_source "$publication" || return 1
+    publication_publish "$hostname" "$@"
+}
+
 # hydrabox_host_write_ssh_config() — write the box's ssh_config.
 #
 # Usage:
@@ -227,11 +283,12 @@ hydrabox_host_write_ssh_config ()
     port="$(jq -r '.ssh.port // 22' "$box_json" 2>/dev/null)"
     key="$(hydrabox_host_ssh_key "$box_json" 2>/dev/null || true)"
 
-    # The tunnel's ssh, when this box has one.
+    # How this box is published, when it is not just its address.
     #
-    # The ProxyCommand sends the ssh to Cloudflare's edge instead of
-    # to the box, and the tunnel carries it from there — so the box
-    # needs no port open to the world.
+    # The option is the box's fact — it is in the model — and the
+    # option knows what its own way in is. The ProxyCommand sends the
+    # ssh to the edge rather than to the box, and the tunnel carries
+    # it from there, so the box needs no port open to the world.
     #
     # The Hostname stays the box's own address, and that is what makes
     # this work. The Host pattern is the box's NAME, so an ssh that
@@ -241,7 +298,8 @@ hydrabox_host_write_ssh_config ()
     # That is what the tool itself uses: it addresses the box by its
     # address, and a conversion needs that — a box that has just been
     # rented has no tunnel yet.
-    tunnel_host="$(jq -r '.meta.hydraSshHost // empty' "$box_json" 2>/dev/null)"
+    local proxy_command=""
+    proxy_command="$(hydrabox_host_publication_proxy_command "$box_json")"
 
     {
         printf 'Host *%s*\n' "$host"
@@ -249,7 +307,7 @@ hydrabox_host_write_ssh_config ()
         printf '    Port %s\n' "$port"
         [[ -n "$key" ]] && printf '    IdentityFile %s\n' "$key"
         [[ -n "$address" ]] && printf '    Hostname %s\n' "$address"
-        [[ -n "$tunnel_host" ]] && printf '    ProxyCommand cloudflared access ssh --hostname %s\n' "$tunnel_host"
+        [[ -n "$proxy_command" ]] && printf '    %s' "$proxy_command"
     } > "${box_dir}/box.ssh_config"
 
     printf '%s' "${box_dir}/box.ssh_config"

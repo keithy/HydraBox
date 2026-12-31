@@ -137,6 +137,22 @@ meta = new Dynamic {
     // a conversion — a box that has just been rented has no tunnel
     // yet.
     hydraSshHost = "hydra-ssh.angelic.cloud"
+
+    // How this box is published.
+    //
+    // The box is published under the name above, and something
+    // carries the traffic to it. This says which: a tunnel, a
+    // reverse-proxy, a mesh network, or nothing at all — the plain
+    // address.
+    //
+    // The options are in publication/, and each is a plugin that
+    // knows about its own service: how a client reaches in, and how
+    // the name is published on the account the option lives on.
+    //
+    // What the option does NOT do is the box's own half. The
+    // connector that serves the traffic runs on the box, and its
+    // configuration is the box's tree.
+    publication = "cloudflare"
     // The address the notification emails come from.
     //
     // It is the From: field, and it has to be an address the relay

@@ -209,6 +209,9 @@ if [[ $launch_rc -eq 0 ]] && ! $DRYRUN; then
         # the host by its name and the address is where it belongs —
         # with the machine, not in the model.
         hydrabox_host_write_ssh_config "${box_dir}/.box.json" "$address" >/dev/null
+        # And the name is published, so that a client can find the
+        # box the way the model says it is published.
+        hydrabox_host_publish_ssh "${box_dir}/.box.json" || true
         # The remote configuration is rewritten with the address in
         # it, so that the remote commands reach the host.
         hydrabox_host_write_config "${box_dir}/.box.json" "${HB_PROJECT:-$PWD}" "$address" >/dev/null
