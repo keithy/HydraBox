@@ -46,6 +46,53 @@ and it is what is actually wanted: the store.
 
 Parking is the third row.
 
+## Prerequisites
+
+**Two tools, from two places.** They do different jobs and they are
+not interchangeable.
+
+| | for | install |
+| --- | --- | --- |
+| **mise** | the toolchain — `jq`, `hcloud`, `sops`, `age`, `cloudflared`, `pkl`, `nim` | `mise install` |
+| **MacPorts** | the ssh, and the tunnel | `sudo port install openssh autossh` |
+
+### The ssh is worth a line of its own
+
+**macOS ships OpenSSH 9.9, and OpenSSH 10 is what makes the
+post-quantum key** — ML-DSA-44, which is NIST FIPS 204, in a hybrid
+with Ed25519. MacPorts has 10.6, the same version the box carries.
+
+```bash
+sudo port install openssh
+```
+
+**And it wins the PATH.** `/opt/local/bin` comes before `/usr/bin`, so
+MacPorts' ssh is the one that runs — no path to set, and no alias to
+remember:
+
+**Check it after installing**, in a new shell: `ssh -V` says which one
+you have, and `ssh-keygen -?` names the key types it can make. If
+`mldsa44-ed25519` is among them, the post-quantum key is available —
+and `bf hetzner make-key` will use it.
+
+### And the tunnel
+
+**`autossh` is for the estate's tunnel manager** — `tunnelctl`, which
+keeps a persistent ssh tunnel to a box as a launchd agent on macOS.
+HydraBox reaches it as `hb bashaform tunnelctl`, and it needs
+`autossh` on the PATH.
+
+**On macOS it also wants a symlink at a fixed path.** A launchd
+agent runs with a sanitised PATH and does not see `/opt/local/bin`, so
+the plist pins the binary's absolute path — and it refuses to write a
+broken plist:
+
+```bash
+sudo ln -s /opt/local/bin/autossh /usr/local/bin/autossh
+```
+
+Or point it somewhere else with `AUTOSSH_BIN=/path/to/autossh`.
+
 ## Getting started
 
 **From a clone to a running Hydra.** Every step, in the order they
@@ -154,6 +201,9 @@ default, and the box carries OpenSSH 10. **An older client cannot
 make it and falls back to Ed25519**, which is what the estate uses
 everywhere else — and the command says which it used, so the answer
 is never a guess.
+
+**macOS ships OpenSSH 9.9, which cannot make it.** MacPorts has
+10.6 — see [Prerequisites](#prerequisites).
 
 ### 5. The tunnel
 
