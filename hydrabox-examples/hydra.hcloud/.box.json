@@ -53,6 +53,7 @@
     "nixosConfig": "ROOT/etc/nixos",
     "nixosOutput": "hydra-cloudflared",
     "hydraURL": "https://hydra.angelic.cloud",
+    "hydraSshHost": "hydra-ssh.angelic.cloud",
     "hydraNotificationSender": "infra@angelic.com",
     "hydraSendmailHost": "smtp.mail.com",
     "hydraSendmailUser": "keithy@consultant.com",
@@ -60,6 +61,6 @@
     "hydrabox": "../../hb"
   },
   "generated": {
-    "sources": "078144ee2b3de7f7088b00c395615759870a19cd63b618623c7a45dbc78b68aa"
+    "sources": "ecd191ee33b0d9647bb76a0f1643271897b19f94e2767b94f2b42b2d17d7b85c"
   }
 }

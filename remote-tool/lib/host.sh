@@ -217,7 +217,7 @@ hydrabox_host_write_ssh_config ()
 {
     local box_json="$1" address="$2"
 
-    local host user port key box_dir
+    local host user port key box_dir tunnel_host
     host="$(jq -r '.ssh.config_host // empty' "$box_json" 2>/dev/null)"
     [[ -z "$host" ]] || host="$(jq -r '.box.fullName // .box.name // empty' "$box_json" 2>/dev/null)"
     [[ -z "$host" ]] && return 1
@@ -227,12 +227,29 @@ hydrabox_host_write_ssh_config ()
     port="$(jq -r '.ssh.port // 22' "$box_json" 2>/dev/null)"
     key="$(hydrabox_host_ssh_key "$box_json" 2>/dev/null || true)"
 
+    # The tunnel's ssh, when this box has one.
+    #
+    # The ProxyCommand sends the ssh to Cloudflare's edge instead of
+    # to the box, and the tunnel carries it from there — so the box
+    # needs no port open to the world.
+    #
+    # The Hostname stays the box's own address, and that is what makes
+    # this work. The Host pattern is the box's NAME, so an ssh that
+    # names the box matches and goes through the tunnel, and an ssh
+    # that gives the address does not match and goes straight there.
+    #
+    # That is what the tool itself uses: it addresses the box by its
+    # address, and a conversion needs that — a box that has just been
+    # rented has no tunnel yet.
+    tunnel_host="$(jq -r '.meta.hydraSshHost // empty' "$box_json" 2>/dev/null)"
+
     {
         printf 'Host *%s*\n' "$host"
         printf '    User %s\n' "$user"
         printf '    Port %s\n' "$port"
         [[ -n "$key" ]] && printf '    IdentityFile %s\n' "$key"
         [[ -n "$address" ]] && printf '    Hostname %s\n' "$address"
+        [[ -n "$tunnel_host" ]] && printf '    ProxyCommand cloudflared access ssh --hostname %s\n' "$tunnel_host"
     } > "${box_dir}/box.ssh_config"
 
     printf '%s' "${box_dir}/box.ssh_config"

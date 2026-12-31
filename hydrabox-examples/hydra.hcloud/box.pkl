@@ -118,6 +118,25 @@ meta = new Dynamic {
     nixosOutput = "hydra-cloudflared"
 
     hydraURL = "https://hydra.angelic.cloud"
+
+    // The tunnel's ssh, and the name the tunnel answers on for it.
+    //
+    // The tunnel carries the ssh to the box the same way it carries
+    // the web interface, so the box needs no port open to the world.
+    // This is the hostname it answers on for that.
+    //
+    // It is ONE label deep, and that is not a choice. The zone's
+    // certificate covers "*.angelic.cloud", and a wildcard covers one
+    // label — so "ssh.hydra.angelic.cloud" has no certificate, and
+    // the edge answers it with a TLS handshake failure that looks
+    // like a broken tunnel.
+    //
+    // The box's ssh_config is written from this: the ProxyCommand
+    // names it, and the ssh goes to the tunnel under the box's own
+    // name. The direct address is still there, for the tool and for
+    // a conversion — a box that has just been rented has no tunnel
+    // yet.
+    hydraSshHost = "hydra-ssh.angelic.cloud"
     // The address the notification emails come from.
     //
     // It is the From: field, and it has to be an address the relay
