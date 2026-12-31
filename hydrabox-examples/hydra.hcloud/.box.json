@@ -21,7 +21,12 @@
     },
     "hcloudConfig": "DEFAULT",
     "hcloudConfigFile": "~/.config/hcloud/config",
-    "extraOptions": {}
+    "extraOptions": {},
+    "sshKeyTypes": [
+      "ed25519",
+      "rsa",
+      "ecdsa"
+    ]
   },
   "ssh": {
     "user": "root",
@@ -29,6 +34,14 @@
     "config_host": "hydra.hcloud",
     "keyName": "hydrabox-key",
     "keyFile": "~/.ssh/hydrabox-key.pem"
+  },
+  "probe": {
+    "enable": true,
+    "from": [
+      "/etc",
+      "/boot/.box.json"
+    ],
+    "to": "/Users/keith/code/HydraBox/hydrabox-examples/hydra.hcloud/(probed)"
   },
   "cook": {
     "templates": "inplace-bash-tpl",
@@ -52,5 +65,8 @@
     "hydraSendmailUser": "keithy@consultant.com",
     "hydraSendmailFrom": "infra@angelic.com",
     "hydrabox": "../../hb"
+  },
+  "generated": {
+    "sources": "0048161935d10eb9e32e21bd3efebc4aa60d1f918fc8ae320f1954a17664dc23"
   }
 }
