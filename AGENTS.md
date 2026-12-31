@@ -5,7 +5,7 @@ NixOS, runs [Hydra](https://nixos.org/hydra/) on it, builds a project's
 derivations, and **parks** the host — snapshotted and stopped, not
 destroyed.
 
-## The engineering knowledge base
+## Read the engineering knowledge base - FOR AGENTS
 
 This project is an integration and customization of several tools documented:
 `./engineering/frameworks` When you learn something useful about how this

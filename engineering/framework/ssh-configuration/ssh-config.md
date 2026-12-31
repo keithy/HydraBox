@@ -1,17 +1,11 @@
 # ssh — how it is used here
 
-**Status: the framework, as HydraBox uses it.**
-
-HydraBox talks to its boxes over ssh, and a build host is disposable,
-so ssh here is less about trust and more about *not losing time*. This
-page is about the four things that matter: the config the box
-carries, the tunnel that carries the ssh, the options the tool always
-passes, and the traps in each.
+Local tools talk to its boxes over ssh
 
 ## The box carries its own ssh config
 
 Every box has a `box.ssh_config` beside its model, and the tool
-writes it:
+keeps it up to date:
 
 ```
 Host *hydra.hcloud*
@@ -35,22 +29,15 @@ Include ~/code/*/*/*/*.ssh_config
 which picks up `hydrabox-examples/hydra.hcloud/box.ssh_config`. So
 the box's config is in the user's ssh config by the time the box
 exists, and **there is no need for a file of one's own and an
-`Include` to pull it in.** A separate file would have to be included
+`Include` to pull it in.** 
+
+Note: A separate file would have to be included
 *before* the estate's — see the ordering trap below — which is a
 reason not to want one.
 
 ### The Host pattern is the box's name *and* its family
 
 `Host *hydra.hcloud*`, not `Host hydra`.
-
-Two boxes on different clouds are both named `hydra`. A pattern of
-`hydra` matches both, and ssh reads one box's config for the other —
-it resolved `hydra.hcloud` to `hydra.aws`'s address, which was a
-terminated instance, and **the conversion sat retrying it for
-seventy-six minutes while the box was up the whole time.**
-
-The pattern carries both, and the address that follows it is the one
-that decides which box.
 
 ## The two routes to a box
 
