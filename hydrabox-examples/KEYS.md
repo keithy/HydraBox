@@ -31,44 +31,41 @@ there are two fields.
 
 ## Providing a key
 
-### 1. Generate the pair
+**One command, per cloud.** It makes the pair, registers the public
+half, and does only what is missing — so it is safe to run as often as
+you like.
 
 ```bash
-ssh-keygen -t ed25519 -f ~/.ssh/buildbox-key.pem -N ""
+cd hydrabox-examples/buildbox.hcloud
+bf hetzner key --make
 ```
-
-ed25519 works in both clouds. AWS's `import-key-pair` accepts RSA and
-ED25519; Hetzner's `ssh-key create` accepts any type ssh-keygen
-offers.
-
-### 2. Register the public half in the cloud
-
-**Hetzner:**
 
 ```bash
-hcloud ssh-key create --name buildbox-key \
-  --public-key-from-file ~/.ssh/buildbox-key.pem.pub
+cd hydrabox-examples/buildbox.aws
+bf aws key --make
 ```
 
-**AWS:**
+**The keypair is made here and the private half never leaves the
+machine.** The account holds the public half, under a name, and that
+is enough to launch an instance.
+
+**Ed25519 works in both clouds.** AWS's `import-key-pair` accepts RSA
+and ED25519; Hetzner's accepts them too — **but not every type
+ssh-keygen offers.** Hetzner's API validates the type against a fixed
+list, and the post-quantum hybrid — ML-DSA-44, which is NIST FIPS 204
+and which OpenSSH 10 makes by default — is **not on it**. The
+provider's type carries the list, and the command takes the best one
+the cloud takes and this machine can make.
+
+**On Oracle Cloud it is a third shape again:** the pair is made here
+too, and the public half is injected into the instance when it is
+launched. There is no key-pair in the account at all.
 
 ```bash
-aws ec2 import-key-pair --region eu-west-2 --key-name buildbox-key \
-  --public-key-material "$(printf '%s' \
-      "$(awk '{print $1" "$2}' ~/.ssh/buildbox-key.pem.pub)" | base64)"
+bf oci key --make
 ```
 
-Two things about the AWS form, both of which will bite otherwise:
-
-- **The comment is stripped.** AWS rejects the key with a trailing
-  comment — the error is *"Character sets beyond ASCII are not
-  supported"*, which does not say what the problem is. `awk '{print
-  $1" "$2}'` takes the type and the body and leaves the comment off.
-- **The value is base64-encoded for the API.** Passing it directly is
-  mangled by the shell, and the same misleading error comes back. The
-  API wants the whole `ssh-ed25519 AAAA...` string, base64-encoded.
-
-### 3. Point the box at it
+### Point the box at it
 
 ```pkl
 ssh: shape.Ssh = new {
@@ -80,10 +77,10 @@ ssh: shape.Ssh = new {
 `keyFile` may be written with a leading `~`; it is expanded where it
 is used.
 
-### 4. Check it
+### Check it
 
 ```bash
-cd hydrabox-examples/arm.large.hetzner
+cd hydrabox-examples/buildbox.hcloud
 bf hetzner setup
 ```
 
