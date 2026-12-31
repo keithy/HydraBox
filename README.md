@@ -75,6 +75,31 @@ you have, and `ssh-keygen -?` names the key types it can make. If
 `mldsa44-ed25519` is among them, the post-quantum key is available —
 and `bf hetzner make-key` will use it.
 
+**And check your `~/.ssh/config`.** macOS's ssh reads it, and so does
+MacPorts', and one option in it is an Apple addition that stock
+OpenSSH refuses:
+
+```
+~/.ssh/config: line 6: Bad configuration option: usekeychain
+```
+
+**`UseKeychain yes` is the Keychain integration, and it is not in
+stock OpenSSH.** ssh validates option names while it parses, so the
+whole file is rejected — and then every ssh over it fails, including
+every `git push`.
+
+**The Keychain does not need it.** The agent is a separate process, so
+it is the same agent whichever ssh is talking to it, and Apple's
+`ssh-add` puts the Keychain's keys into it:
+
+```bash
+/usr/bin/ssh-add --apple-load-keychain 2>/dev/null
+```
+
+**In your shell's startup**, so that every shell has them. That is
+where the Keychain integration belongs once the ssh config cannot
+carry it.
+
 ### And the tunnel
 
 **`autossh` is for the estate's tunnel manager** — `tunnelctl`, which
