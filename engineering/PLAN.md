@@ -71,10 +71,12 @@ file.
 ### The box
 
 There is no box. `hcloud server list` is empty and there are no
-snapshots either — the demonstration host was rented, converted, and
-then released with its snapshots destroyed. **The 3.6 GB nix store is
-gone**, so the next host rebuilds it from the binary cache rather
-than restoring it.
+snapshots either. The demonstration host was rented, converted, and
+then **parked** — which takes a snapshot, terminates the server, and
+**keeps the snapshot**; the park prunes the older ones and the newest
+stays. **The snapshot was then deleted by hand**, so the 3.6 GB nix
+store is gone and the next host rebuilds it from the binary cache
+rather than restoring it.
 
 **Renting is the step that costs money, and it is not the end of the
 cost.** The price falls when the shape changes; the billing stops
@@ -85,7 +87,8 @@ the test is done:
 hb box release
 ```
 
-which parks it by default — snapshot the disk, terminate the server.
+which parks it by default — snapshot the disk, terminate the server,
+**and keep the snapshot**, so the next host starts warm.
 **A stopped server is still billed**, so a host left running costs
 what a host being used costs. The `cpx32` is €0.068/hr against the
 `ccx23`'s €0.165, and that saving is worth nothing while the host
