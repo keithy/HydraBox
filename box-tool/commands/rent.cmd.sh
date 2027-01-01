@@ -6,6 +6,16 @@
 # it is the step that costs money, so it is the step that says what
 # it will cost before it does it.
 #
+# "Afterwards" is `hb box release`, and it is not optional. A stopped
+# server is still billed, so a box left running costs exactly what a
+# box being used costs -- the price falls when the shape changes, not
+# when the work is finished. The work is finished when the release is
+# run, and not when the ssh answers.
+#
+# The cost of a box that was never released is the cost of a box
+# rented for a test and left standing after the test: two minutes of
+# work, a quarter of a day of billing.
+#
 # The host is a box — the same box.pkl model the estate uses — and
 # the provider work is bashaform's: hb does not know how to launch a
 # Hetzner server, it knows how to ask bashaform to.
