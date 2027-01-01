@@ -41,4 +41,5 @@
 # machine.
 #
 # HYDRA__CLOUDFLARE__ADMIN_USER = "hydra"
+# Use sops:
 # HYDRA__CLOUDFLARE__ADMIN_PASSWORD = "a-long-password"
