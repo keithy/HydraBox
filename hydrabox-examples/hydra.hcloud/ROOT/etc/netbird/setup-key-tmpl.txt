@@ -1,0 +1,26 @@
+%# netbird-setup-key-tmpl.txt — the setup key the box joins the mesh with.
+%#
+%# The setup key is the mesh's credential for this box: a secret that
+%# says "this machine may join, once". NetBird's client reads it at
+%# login, and the login is a one-time thing — the peer is registered
+%# and the key is spent.
+%#
+%# It is in the box's tree rather than in the flake, for the reason
+%# every other secret here is: a secret in a flake is a secret in the
+%# nix store, and the store is what the snapshot keeps. The cook step
+%# renders this into setup-key.txt, beside it, and the netbird layer
+%# names that file.
+%#
+%# The value comes from the environment, and the environment is the
+%# estate's secrets file by way of mise — the same way the tunnel's
+%# secret comes, and for the same reason.
+%#
+%# The setup key is not encrypted on the box either. That was
+%# considered and rejected: the file is in the tree, and the tree is
+%# not in the store and not in git, and the key is spent the moment
+%# the box joins. Encrypting it would only move the problem.
+%#
+%# The file is meant to be read — the netbird login unit reads it as a
+%# systemd credential — so it is not made unreadable.
+
+<% ${HYDRA__NETBIRD__SETUP_KEY:-} %>

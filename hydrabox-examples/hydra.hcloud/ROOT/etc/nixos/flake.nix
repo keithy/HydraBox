@@ -65,7 +65,10 @@
       # The host: a Hydra CI server.
       nixosConfigurations.hydra = nixpkgs.lib.nixosSystem {
         system = "x86_64-linux";
-        modules = [ ./configuration.hydra.nix ];
+        modules = [ ./configuration.hydra.nix
+                    # ./modules/cloudflared.nix
+                    ./modules/netbird.nix
+        ];
         specialArgs = { inherit disko; };
       };
 
@@ -76,7 +79,9 @@
       # the one that has Kubernetes in it.
       nixosConfigurations.hydra-k8s = nixpkgs.lib.nixosSystem {
         system = "x86_64-linux";
-        modules = [ ./configuration.k8s.nix ];
+        modules = [ ./configuration.hydra.nix  
+                    ./modules/cloudflared.nix
+                    ./configuration.k8s.nix ];
         specialArgs = { inherit disko; };
       };
 
@@ -87,7 +92,8 @@
       # this is the one that publishes itself through a tunnel.
       nixosConfigurations.hydra-cloudflared = nixpkgs.lib.nixosSystem {
         system = "x86_64-linux";
-        modules = [ ./configuration.cloudflared.nix ];
+        modules = [ ./configuration.hydra.nix  
+                    ./modules/cloudflared.nix ];
         # The disko input and the tunnel's details, for the layers.
         #
         # The details are an input because that is the only way Nix
@@ -95,6 +101,14 @@
         # hostname, the tunnel's name and the secret's length from
         # them, and none of those is secret.
         specialArgs = { inherit disko; tunnelDetails = self.tunnelDetails; };
+      };
+
+      nixosConfigurations.hydra-netbird = nixpkgs.lib.nixosSystem {
+        system = "x86_64-linux";
+        modules = [ ./configuration.hydra.nix  
+                    ./modules/netbird.nix ];
+        
+        specialArgs = { inherit disko;   };
       };
 
       # The tunnel's details.

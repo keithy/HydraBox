@@ -113,3 +113,4 @@ cloudflare-tool/commands/reverse-proxy
 hydra.json
 hydra-params.nix
 msmtp-password.txt
+setup-key.txt
