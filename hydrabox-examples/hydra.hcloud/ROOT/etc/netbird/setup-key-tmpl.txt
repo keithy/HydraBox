@@ -23,4 +23,4 @@
 %# The file is meant to be read — the netbird login unit reads it as a
 %# systemd credential — so it is not made unreadable.
 
-<% ${HYDRA__NETBIRD__SETUP_KEY:-} %>
+<% ${HYDRA_LAB__NETBIRD__SETUP_KEY:-} %>
