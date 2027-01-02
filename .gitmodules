@@ -2,3 +2,6 @@
 	path = bashaform
 	url = https://gitlab.com/angelbox/bashaform.git
 	branch = beta
+[submodule "nixos-tool"]
+	path = nixos-tool
+	url = https://gitlab.com/angelbox/nix/nixos-tool.git
